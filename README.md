@@ -13,7 +13,7 @@ It has no account, no tracking and no server. Your text stays on your device. Af
 
 ![What is left of the Seoul AI commitments of 2024 if no one checks](what-is-left.png)
 
-The Seoul AI commitments of 2024. An AI model made these marks as a first draft. No person has checked them yet. This example has [a page of its own](https://observedby.org/seoul.html).
+The Seoul AI commitments of 2024. The marks are a first draft. This example has [a page of its own](https://observedby.org/seoul.html).
 
 ## Who it is for
 
@@ -80,4 +80,4 @@ This page counts no visitors, so a short note is the only sign that it helped so
 
 Code: [MIT](LICENSE). Drafts, question set and documents: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fonts: [SIL Open Font License](fonts-licence.txt).
 
-Designed by [Joel Christoph](https://www.linkedin.com/in/joelchristoph), founder of [10Billion](https://10billion.org). An AI model helped to write the code and the texts.
+Designed by [Joel Christoph](https://www.linkedin.com/in/joelchristoph), founder of [10Billion](https://10billion.org).
