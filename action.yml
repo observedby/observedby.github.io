@@ -1,0 +1,37 @@
+name: Observed By
+description: Warns when a file with rules has duties and no “Observed by” line, or when a change removes an observer. It never blocks.
+author: Joel Naoki Christoph
+branding:
+  icon: circle
+  color: green
+inputs:
+  paths:
+    description: Files or folders with your rules, one per line
+    required: false
+    default: .
+  base:
+    description: A git reference to compare with, for example origin/main. Leave it empty to skip the comparison.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Look for files without an “Observed by” line
+      shell: bash
+      env:
+        OB_PATHS: ${{ inputs.paths }}
+        OB_BASE: ${{ inputs.base }}
+        OB_HOME: ${{ github.action_path }}
+      # The inputs arrive as data, never as code. Whatever happens here, the step succeeds.
+      run: |
+        paths=()
+        while IFS= read -r p || [ -n "$p" ]; do
+          p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+          case "$p" in ''|-*) ;; *) paths+=("$p") ;; esac
+        done <<< "$OB_PATHS"
+        [ ${#paths[@]} -gt 0 ] || paths=(.)
+        if [ -n "$OB_BASE" ]; then
+          node "$OB_HOME/observed-by.mjs" check "${paths[@]}" --base "$OB_BASE" || true
+        else
+          node "$OB_HOME/observed-by.mjs" check "${paths[@]}" || true
+        fi

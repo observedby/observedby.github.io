@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://observedby.org/sitemap.xml
