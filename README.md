@@ -80,4 +80,4 @@ This page counts no visitors, so a short note is the only sign that it helped so
 
 Code: [MIT](LICENSE). Drafts, question set and documents: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fonts: [SIL Open Font License](fonts-licence.txt).
 
-Designed by [Joel Christoph](https://www.linkedin.com/in/joelchristoph), founder of [10Billion.org](https://10billion.org). An AI model helped to write the code and the texts.
+Designed by [Joel Christoph](https://www.linkedin.com/in/joelchristoph), founder of [10Billion](https://10billion.org). An AI model helped to write the code and the texts.
