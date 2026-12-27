@@ -49,13 +49,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: observedby/observedby.github.io@v0.13.0
+      - uses: observedby/observedby.github.io@main
         with:
           paths: rules
           base: origin/main
 ```
 
-`rules` is the folder with your rules. The check warns when a file has duties and no “Observed by” line, or when a new version drops an observer. It adds a note when a duty became softer. It never blocks.
+`rules` is the folder with your rules. The check warns when a file has duties and no “Observed by” line, or when a new version drops an observer. It adds a note when a duty became softer. It never blocks. `main` is always the newest version.
 
 ## The files here
 
