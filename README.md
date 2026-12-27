@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: observedby/observedby.github.io@v0.12.0
+      - uses: observedby/observedby.github.io@v0.13.0
         with:
           paths: rules
           base: origin/main
