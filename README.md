@@ -21,7 +21,7 @@ The Seoul AI commitments of 2024. The marks are a first draft. This example has 
 - **People who live under rules that others wrote.** Look only at the duties of the other side. Print a card that shows what they must do and what you would see after a breach.
 - **People who examine promises:** advisers, journalists, campaigners. Compare two versions of a text and see which duties became softer.
 
-No group has used it yet. This is a test version.
+Version 0.15.0 is open for testing.
 
 ## What it cannot tell you
 
