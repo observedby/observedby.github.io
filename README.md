@@ -19,7 +19,7 @@ The Seoul AI commitments of 2024. The marks are judgements. This example has [a 
 
 - **Groups that are about to vote on rules:** co-operatives, tenants' groups, charities, clubs, open-source projects.
 - **People who live under rules that others wrote.** Look only at the duties of the other side. Print a card that shows what they must do and what you would see after a breach.
-- **People who examine promises:** advisers, journalists, campaigners. Compare two versions of a text and see which duties became softer.
+- **People who examine commitments:** advisers, journalists, campaigners. Compare two versions of a text and see which duties became softer.
 
 The search reads English. In six public texts that were new to it, it found 71 of 90 duties at first sight. The missing forms have been added since.
 

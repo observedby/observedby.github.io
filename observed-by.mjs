@@ -741,6 +741,9 @@ function match(s) {
   }
   return null;
 }
+var DUTY_WORD2 = "(?:must|shall|has to|have to|is required to|are required to|is responsible for|are responsible for|undertakes? to|commits? to)";
+var SECOND = new RegExp(`(?:(?<=[,;]) | )(?=(?:(?:and|but|while) )?(?:(?:then|also) )?(?:[\\w’'-]+ ){0,6}?${DUTY_WORD2}\\b)`, "gi");
+var OWN = new RegExp(`\\b${DUTY_WORD2}\\b`, "i");
 var ruleById = (id) => RULES.find((r) => r.id === id);
 var LISTS = [["verbs", WORK], ["instructions", ORDER.slice(WORK.length)], ["people", PEOPLE], ["done", DONE], ["things, which cannot have a duty", THINGS], ["verbs that are no promise after “we”", WE_NOT], ["words that people read in different ways", VAGUE]];
 
@@ -840,6 +843,39 @@ var measure = (kind, text) => {
   return null;
 };
 var became = (a, b) => `“${a.words}” became “${b.words}”.`;
+var MONTHS = "january february march april may june july august september october november december".split(" ");
+var MO = `(${MONTHS.join("|")})`;
+var DATES = [[new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MO}(?:,? (\\d{4}))?\\b`, "i"), (m) => [m[3], m[2], m[1]]], [new RegExp(`\\b${MO} (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b(?! \\d)`, "i"), (m) => [m[3], m[1], m[2]]], [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1], MONTHS[m[2] - 1], m[3]]], [new RegExp(`\\b${MO} (\\d{4})\\b`, "i"), (m) => [m[2], m[1], 31]], [/(?<=\b(?:by|before|until|till|from|in|of) (?:the end of )?)((?:19|20)\d\d)\b/i, (m) => [m[1], "december", 31]]];
+function dateIn(t) {
+  for (const [r, read] of DATES) {
+    const m = t.match(r);
+    if (!m) continue;
+    const [y, mo, d] = read(m), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
+    return { year: y ? Number(y) : 0, day: MONTHS.indexOf(String(mo).toLowerCase()) * 31 + Number(d), until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] };
+  }
+  return null;
+}
+function dates(was, text, ban) {
+  const a = dateIn(was), b = dateIn(text);
+  if (!a || !b || !a.year !== !b.year) return [];
+  const later = (b.year - a.year) * 372 + b.day - a.day;
+  if (!later) return [];
+  const wantsLate = a.until || ban && !a.from;
+  return (wantsLate ? later < 0 : later > 0) ? [`The date is ${later > 0 ? "later" : "earlier"}: ${became(a, b)}`] : [];
+}
+var SEEN = [[3, /\b(?:publicly|in public|open to the public|to the public|to everyone|for everyone|on (?:the|its|our|their) (?:public )?(?:website|web page|homepage)|online|public)\b/i], [2, /\bto (?:all |the |our |its )*(?:members|residents|staff|employees|parents|tenants|users|volunteers)\b/i], [1, /\b(?:internally|internal|in confidence|confidentially|confidential|privately|in private|(?:up)?on request|to (?:the |its |our )?(?:board|committee|management|chair|director|manager|council|secretary))\b/i]];
+var seenBy = (t) => {
+  for (const [value, r] of SEEN) {
+    const m = t.match(r);
+    if (m) return { value, words: m[0] };
+  }
+  return null;
+};
+var TELLS = /\b(?:publish|post|report|share|announce|disclose|display|release|present|explain|make .{0,40}available|tell|inform|send|put)\w*\b/i;
+function audience(was, text) {
+  const a = seenBy(was), b = seenBy(text);
+  return a && b && b.value < a.value && TELLS.test(was) ? [`Fewer people can see it: ${became(a, b)}`] : [];
+}
 function numbers(was, text) {
   const why = [], both = (kind) => [measure(kind, was), measure(kind, text)];
   const [l0, l1] = both("limit");
@@ -896,7 +932,7 @@ function softer(old, text, stillDuty, now = {}) {
   if (old.time && !time) why.push(`The time is gone: “${old.time}”.`);
   const vague = (now.vague || []).filter((w) => !(old.vague || []).includes(w));
   if (vague.length) why.push(`${/^\S+$/.test(vague.join(" ")) ? "The new word is" : "The new words are"} vague: “${vague.join("”, “")}”.`);
-  why.push(...numbers(longForm(was), longForm(text)));
+  why.push(...numbers(longForm(was), longForm(text)), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
   if (stillDuty) for (const x of wording(longForm(was), longForm(text), old.kind === "not" && now.kind === "not")) {
     const said = x.match(/“(.+)”/)[1];
     if (![old.time, ...vague, effort].some((w) => w && said.toLowerCase().includes(w.toLowerCase()))) why.push(x);
@@ -1003,11 +1039,12 @@ var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} befor
 function lossOf(c) {
   const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
   const more = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
-  return { n, text: `${n === 1 ? "duty is" : "duties are"} weaker or gone`, more };
+  const r = c.counts.changed, review = r ? `${r === 1 ? "other change" : "other changes"} to read` : "";
+  return { n, text: `${n === 1 ? "duty is" : "duties are"} weaker or gone`, more, r, review };
 }
 function compareText(c) {
   const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
-  const L = [`${h.n} ${h.text}.${h.more ? " " + h.more : ""}`, countsText(c.counts), ""];
+  const L = [`${h.n} ${h.text}.${h.more ? " " + h.more : ""}`, ...h.r ? [`${h.r} ${h.review}.`] : [], countsText(c.counts), ""];
   const list2 = (t, a, f) => {
     if (a.length) {
       L.push(t);
@@ -1021,7 +1058,7 @@ function compareText(c) {
   list2("Roles that are no longer mentioned", c.rolesGone, (r) => `${r.label} (${r.duties} ${r.duties === 1 ? "duty" : "duties"} before)`);
   list2("Sections that are gone, although the new text still mentions them", c.stillMentioned, (m) => `${m.heading}: “${cut(m.sentence, 160)}”`);
   list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${cut(say(d), 220)}`);
-  list2("Duties that changed in another way", c.changed, (p) => [`before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
+  list2("Other changes to read", c.changed, (p) => [`before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
   if (c.others.length) {
     list2(`Other sentences that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others.slice(0, 40), (x) => `${place(x)}  ${cut(x.text, 200)}`);
     if (c.others.length > 40) L.push(`  … and ${c.others.length - 40} more`, "");
@@ -1387,7 +1424,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.16.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.17.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
