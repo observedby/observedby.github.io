@@ -2830,7 +2830,7 @@ function showRead() {
   <div class="read"><article class="doc mode-${view}" aria-label="The rules">${docHtml()}</article><aside class="ask" aria-label="${{ mark: "Question", left: "What is left", lines: "Line", take: "Save and share" }[view]}"></aside></div></div></div>`;
   panel();
 }
-var docHtml = () => `${S.example ? `<p class="hint">${S.example}</p>` : ""}${fewDuties(kept().length)}${["mark", "left"].includes(view) ? twoInOne() : ""}${view === "take" ? report() : book(view)}${S.source && view !== "take" ? `<p class="src">Source: ${linked(S.source)}</p>` : ""}`;
+var docHtml = () => `${S.example ? `<p class="hint">${S.example}</p>` : ""}${fewDuties(kept().length)}${view === "left" ? twoInOne() : ""}${view === "take" ? report() : book(view)}${S.source && view !== "take" ? `<p class="src">Source: ${linked(S.source)}</p>` : ""}`;
 var joined = () => kept().filter((d) => !(S.one || []).includes(d.id) && secondDuty(d.quote));
 function twoInOne() {
   const n = joined().length;
