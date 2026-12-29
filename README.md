@@ -74,10 +74,10 @@ Do you want to change something? Open the zip and read its `README.md`.
 
 ## Did you use it?
 
-This page counts no visitors, so a short note is the only sign that it helped someone. Write to [Joel Christoph on LinkedIn](https://www.linkedin.com/in/joelchristoph) or [leave a note here](https://github.com/observedby/observedby.github.io/issues/new?title=I%20used%20Observed%20By). “I used this” inside the tool writes the note for you.
+This page counts no visitors, so a short note is the only sign that it helped someone. Write to [Joel Naoki Christoph on LinkedIn](https://www.linkedin.com/in/joelchristoph) or [leave a note here](https://github.com/observedby/observedby.github.io/issues/new?title=I%20used%20Observed%20By). “I used this” inside the tool writes the note for you.
 
 ## Licence
 
 Code: [MIT](LICENSE). Drafts, question set and documents: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fonts: [SIL Open Font License](fonts-licence.txt).
 
-Designed by [Joel Christoph](https://www.linkedin.com/in/joelchristoph), founder of [10Billion](https://10billion.org).
+Designed by [Joel Naoki Christoph](https://www.linkedin.com/in/joelchristoph), founder of [10Billion](https://10billion.org).
