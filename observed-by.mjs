@@ -1150,7 +1150,7 @@ var blankAnswers = () => ({ notice: "", observer: "", sign: "", soon: "", tell: 
 function current(a) {
   const x = { ...blankAnswers(), ...a || {} };
   if (x.trust) return { ...blankAnswers(), trust: true, trustWhy: x.trustWhy, note: x.note };
-  return { ...x, trustWhy: "", tell: x.tellSaid === "no" ? "" : x.tell };
+  return { ...x, observer: observerIn(x), trustWhy: "", tell: x.tellSaid === "no" ? "" : x.tell };
 }
 function resultOf(a) {
   if (!a) return "open";
@@ -1159,7 +1159,7 @@ function resultOf(a) {
 }
 var observerIn = (a) => {
   const t = (a?.observer || "").trim();
-  return /^\W*$|^(?:the )?(?:no ?body|no[ -]?one|none|nil|n\/a|unknown|tbd|tbc|not sure|nothing|no|i (?:do not|don[’']t) know)\W*$/i.test(t) ? "" : t;
+  return /^[^\p{L}\p{N}]*$|^(?:the )?(?:no ?body|no[ -]?one|none|nil|n\/a|unknown|tbd|tbc|not sure|nothing|no|i (?:do not|don[’']t) know)[^\p{L}\p{N}]*$/iu.test(t) ? "" : t;
 };
 var dated = (t) => TIME.test(t) || /\b(?:(?:at|before|after|during) (?:the|each|every) (?:[\w-]+ )?(?:meetings?|assembly|visit|start|end|handover|review|inspection|check|count|class|session|vote|elections?)|on the (?:first|second|third|last|\d+(?:st|nd|rd|th)) \w+|in (?:january|february|march|april|may|june|july|august|september|october|november|december)|on \d+ \w+)\b/i.test(t);
 function missingIn(a) {
@@ -1435,7 +1435,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.2" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.3" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
