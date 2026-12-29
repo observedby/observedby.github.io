@@ -744,6 +744,7 @@ function match(s) {
 var DUTY_WORD2 = "(?:must|shall|has to|have to|is required to|are required to|is responsible for|are responsible for|undertakes? to|commits? to)";
 var SECOND = new RegExp(`(?:(?<=[,;]) | )(?=(?:(?:and|but|while) )?(?:(?:then|also) )?(?:[\\w’'-]+ ){0,6}?${DUTY_WORD2}\\b)`, "gi");
 var OWN = new RegExp(`\\b${DUTY_WORD2}\\b`, "i");
+var TASK = new RegExp(` (?=and (?:then |also )?(?:${WORK2}) (?:the|an?|all|any|each|every|its|their|his|her|our|your)\\b)`, "i");
 var ruleById = (id) => RULES.find((r) => r.id === id);
 var LISTS = [["verbs", WORK], ["instructions", ORDER.slice(WORK.length)], ["people", PEOPLE], ["done", DONE], ["things, which cannot have a duty", THINGS], ["verbs that are no promise after “we”", WE_NOT], ["words that people read in different ways", VAGUE]];
 
@@ -863,7 +864,8 @@ function dates(was, text, ban) {
   const wantsLate = a.until || ban && !a.from;
   return (wantsLate ? later < 0 : later > 0) ? [`The date is ${later > 0 ? "later" : "earlier"}: ${became(a, b)}`] : [];
 }
-var SEEN = [[3, /\b(?:publicly|in public|open to the public|to the public|to everyone|for everyone|on (?:the|its|our|their) (?:public )?(?:website|web page|homepage)|online|public)\b/i], [2, /\bto (?:all |the |our |its )*(?:members|residents|staff|employees|parents|tenants|users|volunteers)\b/i], [1, /\b(?:internally|internal|in confidence|confidentially|confidential|privately|in private|(?:up)?on request|to (?:the |its |our )?(?:board|committee|management|chair|director|manager|council|secretary))\b/i]];
+var FEW = "(?:board|committee|management|council|leadership|executive|chairs?|directors?|managers?|secretary|treasurer|trustees|organi[sz]ers|moderators)";
+var SEEN = [[3, /\b(?:publicly|in public|open to the public|to the public|to everyone|for everyone|on (?:the|its|our|their) (?:public )?(?:website|web page|homepage)|online|public)\b/i], [2, new RegExp(`\\b(?:to|for|with|among) (?:all |the |our |its |every |each )*(?:members?|residents?|staff|employees|parents|tenants|users|volunteers|participants|students)\\b(?! of (?:the |our |its )?${FEW})`, "i")], [1, new RegExp(`\\b(?:internally|internal|in confidence|confidentially|confidential|privately|in private|(?:up)?on request|(?:to|for|with|among) (?:the |its |our |all )*(?:members? of (?:the |our |its )?)?${FEW}(?: members?)?)\\b`, "i")]];
 var seenBy = (t) => {
   for (const [value, r] of SEEN) {
     const m = t.match(r);
@@ -916,6 +918,8 @@ function wording(was, text, ban) {
   }
   return why;
 }
+var OPPOSITE = "One version forbids what the other one asks for.";
+var turnedOf = (p) => Boolean(p.why?.includes(OPPOSITE));
 var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
 var ALL = /\b(?:all|every|each)\b/i;
 var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
@@ -925,7 +929,7 @@ function softer(old, text, stillDuty, now = {}) {
   const why = [], was = full(old), time = stillDuty ? now.time : first(TIME, text);
   if (!stillDuty) why.push("The new sentence is no longer a duty.");
   if (stillDuty && now.rule === "should" && old.rule !== "should") why.push(FIRM.includes(old.rule) && old.word ? `“${old.word}” became “should”.` : "The new sentence only says “should”.");
-  if (stillDuty && old.kind === "not" !== (now.kind === "not") && !/\b(?:not|never|no|avoid|without)\b/i.test(longForm(old.kind === "not" ? text : was))) why.push("One version forbids what the other one asks for.");
+  if (stillDuty && old.kind === "not" !== (now.kind === "not") && !/\b(?:not|never|no|avoid|without)\b/i.test(longForm(old.kind === "not" ? text : was))) why.push(OPPOSITE);
   const effort = first(TRY, text);
   if (effort && !first(TRY, was)) why.push(`“${effort}” is new.`);
   if (first(SOME, text) && !first(SOME, was) && first(ALL, was)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
@@ -996,11 +1000,11 @@ function compareVersions(before, after) {
   const added = to.filter((_, j) => !usedNew.has(j));
   for (const p of changed) p.why = softer(p.before, full(p.after), true, p.after);
   for (const p of weaker) if (!p.why.length) changed.push(p);
-  const silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
-  const loud = (p) => !silent.includes(p);
+  const turned = [...changed, ...weaker].filter(turnedOf), silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
+  const loud = (p) => !silent.includes(p) && !turned.includes(p);
   const soft = [...changed.filter((p) => p.why?.length), ...weaker.filter((p) => p.why.length)].filter(loud);
   const other = changed.filter((p) => !p.why?.length).filter(loud);
-  for (const x of [soft, other]) x.sort((a, b) => from.indexOf(a.before) - from.indexOf(b.before));
+  for (const x of [turned, soft, other]) x.sort((a, b) => from.indexOf(a.before) - from.indexOf(b.before));
   const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
   const oldLines = oldDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
   const newLines = newDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
@@ -1031,20 +1035,21 @@ function compareVersions(before, after) {
       stillMentioned.push({ heading: h, sentence: where.slice(a, b < 0 ? void 0 : b + 1).trim() });
     }
   }
-  return { counts: { before: from.length, after: to.length, kept: kept.length, softer: soft.length + silent.length, changed: other.length, gone: gone.length, added: added.length }, gone, observersGone, linesGone, softer: soft, changed: other, added, kept, rolesGone, stillMentioned, others };
+  return { counts: { before: from.length, after: to.length, kept: kept.length, turned: turned.length, softer: soft.length + silent.length, changed: other.length, gone: gone.length, added: added.length }, gone, observersGone, linesGone, turned, softer: soft, changed: other, added, kept, rolesGone, stillMentioned, others };
 }
 var cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 var say = (d) => (d.lead ? d.lead.replace(/:$/, "") + " … " : "") + d.quote + (d.topics?.length ? ": " + d.topics.join("; ") : "");
-var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} before, ${c.after} after. ${c.kept} stayed the same, ${c.changed} changed, ${c.softer} became softer, ${c.gone} disappeared, ${c.added} ${c.added === 1 ? "is" : "are"} new.`;
+var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} before, ${c.after} after. ${c.kept} stayed the same, ${c.changed} changed,${c.turned ? ` ${c.turned} now ${c.turned === 1 ? "says" : "say"} the opposite,` : ""} ${c.softer} became softer, ${c.gone} disappeared, ${c.added} ${c.added === 1 ? "is" : "are"} new.`;
 function lossOf(c) {
   const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
   const more = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
-  const r = c.counts.changed, review = r ? `${r === 1 ? "other change" : "other changes"} to read` : "";
-  return { n, text: `${n === 1 ? "duty is" : "duties are"} weaker or gone`, more, r, review };
+  const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change" : "changes"} to read` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
+  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more }, r && { n: r, text: review, more: `The page cannot tell if ${r === 1 ? "it asks" : "they ask"} for less.` }].filter(Boolean);
+  return { n, text, more, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more }], none: heads.length && !n ? "The page found no duty that is weaker or gone." : "" };
 }
 function compareText(c) {
   const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
-  const L = [`${h.n} ${h.text}.${h.more ? " " + h.more : ""}`, ...h.r ? [`${h.r} ${h.review}.`] : [], countsText(c.counts), ""];
+  const L = [...h.heads.map((x) => `${x.n} ${x.text}.${x.more && x.text !== h.review ? " " + x.more : ""}`), countsText(c.counts), ""];
   const list2 = (t, a, f) => {
     if (a.length) {
       L.push(t);
@@ -1053,6 +1058,7 @@ function compareText(c) {
     }
   };
   const place = (d) => `${d.file ? d.file + ", " : ""}line ${d.line}`;
+  list2("Duties that now say the opposite", c.turned, (p) => [`${place(p.before)}  before: ${cut(say(p.before), 220)}`, `${place(p.after)}  after:  ${cut(say(p.after), 220)}`]);
   list2("Observers that disappeared", [...c.linesGone.map((l) => ({ l })), ...c.observersGone.map((d) => ({ d }))], ({ l, d }) => l ? `${place(l)}  Observed by: ${cut(l.text, 200)}` : [`${place(d)}  ${cut(say(d), 260)}`, ...d.now ? [`          Now: ${cut(d.now.quote, 160)}`] : [], ...d.similar ? [`          Perhaps covered by ${place(d.similar)}: ${cut(d.similar.quote, 120)}`] : []]);
   list2(`${other} that became softer`, c.softer, (p) => [`${place(p.before)}  before: ${cut(say(p.before), 220)}`, `${place(p.after)}  after:  ${cut(say(p.after), 220)}`, `          ${p.why.join(" ")}`]);
   list2("Roles that are no longer mentioned", c.rolesGone, (r) => `${r.label} (${r.duties} ${r.duties === 1 ? "duty" : "duties"} before)`);
@@ -1424,7 +1430,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.17.1" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
@@ -1571,6 +1577,7 @@ async function check(o, write) {
       const at = docs[0]?.name || "";
       for (const l of c.linesGone) add(l.file || at, 1, `An "Observed by:" line disappeared: “${cut2(l.text, 160)}”`);
       for (const x of c.observersGone) add(x.file && docs.some((d) => d.name === x.file) ? x.file : at, 1, `A duty that lets others notice disappeared: “${cut2(say2(x), 160)}”${x.now ? ` Now: “${cut2(x.now.quote, 100)}”` : ""}${x.similar ? ` Perhaps covered by: “${cut2(x.similar.quote, 100)}”` : ""}`);
+      for (const x of c.turned) add(x.after.file && docs.some((d) => d.name === x.after.file) ? x.after.file : at, x.after.line || 1, `A duty now says the opposite. Before: “${cut2(say2(x.before), 140)}”`);
       for (const x of c.softer) add(x.after.file && docs.some((d) => d.name === x.after.file) ? x.after.file : at, x.after.line || 1, `A duty became softer. ${x.why.join(" ")} Before: “${cut2(say2(x.before), 140)}”`, "notice");
       for (const r of c.rolesGone) add(at, 1, `${r.label} had ${r.duties} ${r.duties === 1 ? "duty" : "duties"} and is no longer mentioned.`);
       for (const m of c.stillMentioned) add(at, 1, `The section “${m.heading}” is gone. The text still mentions it: “${cut2(m.sentence, 140)}”`);
