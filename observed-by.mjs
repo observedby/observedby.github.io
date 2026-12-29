@@ -1147,6 +1147,11 @@ var SOON = [["", "Choose"], ["day", "the same day"], ["week", "within a week"], 
 var HARD = [["none", "No obstacle that I can see"], ["effort", "It takes time or money"], ["awkward", "It is awkward"], ["risk", "They could lose something, such as a job, a home or their membership"]];
 var POWER = [["", "Choose"], ["less", "less power than the one who must do it"], ["same", "about the same power"], ["more", "more power"], ["unknown", "I do not know"]];
 var blankAnswers = () => ({ notice: "", observer: "", sign: "", soon: "", tell: "", tellSaid: "", hard: [], power: "", records: "", trust: false, trustWhy: "", note: "" });
+function current(a) {
+  const x = { ...blankAnswers(), ...a || {} };
+  if (x.trust) return { ...blankAnswers(), trust: true, trustWhy: x.trustWhy, note: x.note };
+  return { ...x, trustWhy: "", tell: x.tellSaid === "no" ? "" : x.tell };
+}
 function resultOf(a) {
   if (!a) return "open";
   if (a.trust) return "trust";
@@ -1316,7 +1321,7 @@ var pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== void 0 &&
 function toFile(review) {
   const a = {};
   for (const d of review.duties) {
-    const x = pick({ ...blankAnswers(), ...review.answers[d.id] || {} }, Object.keys(blankAnswers()));
+    const x = pick(current(review.answers[d.id]), Object.keys(blankAnswers()));
     if (x.trust === false) delete x.trust;
     if (Object.keys(x).length) a[d.id] = x;
   }
@@ -1363,7 +1368,7 @@ var cell = (x) => {
 var TABLE_HEAD = ["No.", "Section", "Line", "Duty", "Who must do it", "Mark", "Why", "Smallest fix", "Observed by line", "Who would notice", "What they would see", "How soon", "Whom to tell", "Found because"];
 function toTable(review, ruleLabel = (r) => r) {
   const rows = review.duties.map((d, i) => {
-    const a = { ...blankAnswers(), ...review.answers[d.id] || {} }, r = reviewDuty(d, a);
+    const a = current(review.answers[d.id]), r = reviewDuty(d, a);
     return [i + 1, d.section, d.line, dutyText(d), d.who || "Not stated", r.label, r.reasons.join(" ") || (a.trust ? a.trustWhy : ""), r.fixText, r.line, a.observer, a.sign, (SOON.find(([k]) => k === a.soon) || ["", ""])[1].replace("Choose", ""), a.tellSaid === "no" ? "The text does not say" : a.tell, ruleLabel(d.rule)];
   });
   return "\uFEFF" + [TABLE_HEAD, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
@@ -1430,7 +1435,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.1" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
