@@ -1,6 +1,6 @@
 // Keeps a copy of this website on the device, so that it opens without the internet. scripts/site.mjs writes this file.
 // It loads the files of this website and no others. It never receives the text of a user.
-const STORE = 'observed-by-ff0c7a76c4df';
+const STORE = 'observed-by-6a812d9b0350';
 const FILES = [
   "./",
   "method.html",

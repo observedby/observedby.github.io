@@ -153,6 +153,7 @@ function sentences(text) {
     const next = text.slice(end2).trimStart();
     if (m[0][0] === "." && ABBREVIATIONS.test(before)) continue;
     if (next && /^[a-z]/.test(next)) continue;
+    if (/^\d/.test(next) && /\b(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.$/i.test(before)) continue;
     const s = text.slice(start, end2).trim();
     if (s) out.push(s);
     start = end2;
@@ -361,7 +362,7 @@ var STARTS_WITH_VERB = new RegExp(`^(?:please |always |never |not |do not |don[�
 var POWERS = /\b(?:may|can|might|prerogatives?|powers?|rights?|benefits?|not require|entitled to)\b[^.]*:$/i;
 var NUMBER = "(?:\\d+|one|two|three|four|five|six|seven|ten|fourteen|thirty)";
 var UNIT = "(?:working |business |calendar )?(?:minute|hour|day|week|month|year)s?";
-var DATE = "(?:\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|\\d{1,2}:\\d\\d|noon|midnight|the end of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:\\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|may|june|july|august|september|october|november|december)|christmas|easter)";
+var DATE = "(?:\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|\\d{1,2}:\\d\\d|noon|midnight|the end of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.](?:\\d{4}|\\d{2})|(?:\\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|may|june|july|august|september|october|november|december|(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)(?= \\d|\\. \\d))(?: \\d{1,2}(?:st|nd|rd|th)?(?=,? \\d{4}))?(?:,? \\d{4})?|christmas|easter)";
 var RHYTHM = "daily|nightly|weekly|bi-?weekly|fortnightly|semi-?monthly|monthly|bi-?monthly|quarterly|half-yearly|semi-?annually|bi-?annually|annually";
 var TIME = new RegExp(`\\b(?:within (?:\\S+ ){0,2}?${NUMBER} ${UNIT}|within an? (?:hour|day|week|fortnight|month|year)|(?:by|before) ${DATE}|after ${NUMBER} ${UNIT}|every ${NUMBER} ${UNIT}|(?:once|twice|${NUMBER} times) (?:an?|per|each|every) (?:day|week|fortnight|month|quarter|year)|(?:each|every) (?:other )?(?:working |business |school )?(?:day|weekday|weekend|night|morning|evening|week|fortnight|month|quarter|year|term|edition|meeting|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|on the (?:first|last|\\d+(?:st|nd|rd|th)) (?:working |calendar )?day|at least (?:once|twice|${NUMBER} times)|no later than|(?:at least )?${NUMBER} ${UNIT}[’'] (?:advance )?(?:written )?notice|${NUMBER} ${UNIT} (?:after|before)|on the (?:first|last|\\d+(?:st|nd|rd|th)) of (?:the|each|every) (?:month|quarter|year)|(?:on )?the (?:same|next) (?:day|evening|morning|week)|straight away|right away|at once|immediately|${RHYTHM})\\b`, "i");
 var pieces = (...list2) => new RegExp(list2.join("|"), "i");
@@ -596,8 +597,8 @@ function owner(sentence, hit, lead) {
 function byWhom(s) {
   const m = s.match(/(?:ed|en|wn|pt|ld|nt|id|ne|ck|de|et|ut|ght|un|ot|ad|eld) by ((?:the|an?|that|any|another|either|two) [\w’' -]+?|[A-Z][\w’']+(?: [A-Z][\w’']+)*)(?=[.,;)]| (?:in|on|at|as|within|to|for|with|when|if|and|or|under|using|before|after|by)\b|$)/);
   if (m && !/^(?:the |an? )?(?:use|time|end|date|means|way|commit|e?mail|vote|deadline|majority)\b/i.test(m[1])) return tidy(m[1]);
-  const people = s.match(new RegExp(`\\bby ((?:[\\w-]+ ){0,2}?(?:${PEOPLE2}))\\b`));
-  return people ? tidy(people[1]) : "";
+  const people2 = s.match(new RegExp(`\\bby ((?:[\\w-]+ ){0,2}?(?:${PEOPLE2}))\\b`));
+  return people2 ? tidy(people2[1]) : "";
 }
 function tidy(s) {
   s = s.replace(/^\s*(?:and|or|but|so)\s+/i, "").replace(/^(?:step|rule|article|section|clause|point|part)\s+[\d.]*\d[.):]+\s+/i, "").replace(/^(you|we|they|he|she|it)[’'](?:ll|re|ve|d)\b/i, "$1");
@@ -1105,7 +1106,7 @@ function covered(a, b) {
   return n / x.size;
 }
 var bare = (d) => (d.lead ? d.lead.replace(/:$/, "") + " " : "") + d.quote;
-var plain = (t) => longForm(clean(t)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+var plain = (t) => oneForm(longForm(clean(t)).toLowerCase()).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 var full = (d) => bare(d) + (d.topics?.length ? " " + d.topics.join(" ") : "");
 var core = (d) => (d.vague || []).reduce((t, w) => t.replace(new RegExp(`\\b${w}\\b`, "ig"), " "), d.time ? full(d).replace(d.time, " ") : full(d));
 var forms = (d) => ({ bare: bare(d), full: full(d), plain: plain(full(d)), core: core(d), topics: Boolean(d.topics?.length) });
@@ -1143,6 +1144,8 @@ function wordDiff(a, b) {
   }
   return parts2;
 }
+var MONTHS = "january february march april may june july august september october november december".split(" ");
+var MONTH_NAMES = `${MONTHS.join("|")}|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec`;
 var COUNT = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, sixty: 60, ninety: 90 };
 var N = `(\\d+(?:[.,]\\d+)*|${Object.keys(COUNT).join("|")})(?: \\(\\d+\\))?`;
 var DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, weekday: 1.4, morning: 1, evening: 1, night: 1, monday: 7, tuesday: 7, wednesday: 7, thursday: 7, friday: 7, saturday: 7, sunday: 7, weekend: 7, week: 7, fortnight: 14, month: 30, quarter: 91, year: 365 };
@@ -1151,12 +1154,13 @@ var num = (w) => COUNT[w.toLowerCase()] ?? Number(w.replace(/,(?=\d{3}\b)/g, "")
 var span = (n, unit) => num(n) * DAYS[unit.toLowerCase().split(" ").pop()] * (/^(?:working|business|school)/i.test(unit) ? 1.4 : 1);
 var EVERY = { daily: 1, nightly: 1, weekly: 7, fortnightly: 14, "semi-monthly": 15, semimonthly: 15, monthly: 30, quarterly: 91, "half-yearly": 182, "semi-annually": 182, semiannually: 182, annually: 365, annual: 365, yearly: 365 };
 var re = (text) => new RegExp(`\\b(?:${text})\\b`, "i");
+var HELD = "\\b(?:must|shall|should|will|always) (?:be )?(?:keep|stay|remain|store|hold|maintain|kept|stored|held)\\b[^.;]{0,60}";
 var READ = {
   limit: [[re(`(?:within|no later than|not later than) (?:the (?:next|first) )?${N} ${U}`), (m) => span(m[1], m[2])], [/\bin (?:the next )?(\d+|two|three|four|five|six|seven|ten) ((?:working )?(?:minute|hour|day|week|month)s?)\b/i, (m) => span(m[1], m[2].replace(/s$/, ""))], [/\b(?:immediately|at once|straight away|right away)\b/i, () => 0], [/\bthe same (?:day|evening)\b/i, () => 1], [/\bthe next (?:day|morning)\b/i, () => 2]],
   often: [[re(`(once|twice|${N} times) (?:a|an|per|each|every|in a) ${U}`), (m) => span("1", m[3]) / ({ once: 1, twice: 2 }[m[1].toLowerCase()] || num(m[2]))], [re(`(?:every|each) (other |second )?(?:${N} )?${U}`), (m) => span(m[2] || "1", m[3]) * (m[1] ? 2 : 1)], [re(`(${Object.keys(EVERY).join("|")})`), (m) => EVERY[m[1].toLowerCase()]]],
-  notice: [[re(`${N} ${U}[’']?(?:s[’']?)? (?:advance |written |prior )*(?:notice|before|in advance|ahead)`), (m) => span(m[1], m[2])]],
-  least: [[re(`(?:at least|no fewer than|no less than|not fewer than|not less than|a minimum of) ${N}(?: ${U})?`), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
-  most: [[re(`(?:not|never|no) [^.;]{0,40}?(?<w>(?:more|longer) than [£€$]?${N}(?: ${U})?)`), (m) => m[3] ? span(m[2], m[3]) : num(m[2])], [new RegExp(`\\b(?:no more than|not more than|at most|a maximum of|up to|no longer than|not longer than|(?:not|never) exceed(?:ing)?) [£€$]?${N}(?: ${U})?`, "i"), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
+  notice: [[re(`${N} ${U}[’']?(?:s[’']?)? (?:of )?(?:advance |written |prior )*(?:notice|before|in advance|ahead)`), (m) => span(m[1], m[2])]],
+  least: [[re(`(?:at least|no fewer than|no less than|not fewer than|not less than|a minimum of) ${N}(?: ${U})?`), (m) => m[2] ? span(m[1], m[2]) : num(m[1])], [new RegExp(`(?<=${HELD})\\babove ${N}\\b`, "i"), (m) => num(m[1])]],
+  most: [[re(`(?:not|never|no) [^.;]{0,40}?(?<w>(?:more|longer) than [£€$]?${N}(?: ${U})?)`), (m) => m[3] ? span(m[2], m[3]) : num(m[2])], [new RegExp(`\\b(?:no more than|not more than|at most|a maximum of|up to|no longer than|not longer than|(?:not|never) exceed(?:ing)?) [£€$]?${N}(?: ${U})?`, "i"), (m) => m[2] ? span(m[1], m[2]) : num(m[1])], [new RegExp(`(?<=${HELD})\\b(?:below|under) ${N}\\b`, "i"), (m) => num(m[1])]],
   period: [[re(`for (?:at least |a minimum of )?${N} ${U}`), (m) => span(m[1], m[2])]],
   share: [[/\bunanim(?:ous(?:ly)?|ity)\b/i, () => 1], [/\bthree[- ]quarters?\b/i, () => 0.75], [/\btwo[- ]thirds?\b/i, () => 0.667], [/\b(\d+) ?(?:%|percent\b|per cent\b)/i, (m) => m[1] / 100], [/\bhalf\b/i, () => 0.5], [/\b(?:simple )?majority\b/i, () => 0.5]]
 };
@@ -1172,27 +1176,78 @@ var couples = (a, b, was, text) => {
   return a.map((x, i) => [x, mate.has(i) ? b[mate.get(i)] : null]);
 };
 var became = (a, b) => `“${a.words}” became “${b.words}”.`;
-var MONTHS = "january february march april may june july august september october november december".split(" ");
-var MO = `(${MONTHS.join("|")})`;
-var DATES = [[new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MO}(?:,? (\\d{4}))?\\b`, "i"), (m) => [m[3], m[2], m[1]]], [new RegExp(`\\b${MO} (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b(?! \\d)`, "i"), (m) => [m[3], m[1], m[2]]], [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1], MONTHS[m[2] - 1], m[3]]], [new RegExp(`\\b${MO} (\\d{4})\\b`, "i"), (m) => [m[2], m[1], 31]], [/(?<=\b(?:by|before|until|till|from|in|of) (?:the end of )?)((?:19|20)\d\d)\b/i, (m) => [m[1], "december", 31]]];
+var LIMITING = /(?:\b(?:within|by|before|after|every|each|per|until|till|under|over|below|above|than|to|most|least|exceed(?:ing)?|maximum of|rules?|articles?|sections?|paragraphs?|clauses?|chapters?|annex|appendix|schedule|steps?|stages?|phases?|levels?|grades?|class|types?|versions?|rooms?|forms?|pages?|numbers?|no|aged?|at|from|between|in|on|or|and|next|first|last|once|less|a|an|the|half|the next|the first)|[-–/:.,#£€$\d]) *$/i;
+var AMOUNT = new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")}|\\d+(?:[.,]\\d+)*) (?!(?:am|pm|o[’']clock|per ?cent|percent|euros?|dollars?|pounds?|pence|cents?|francs?|eur|usd|gbp|chf|or|and|${MONTH_NAMES})\\b)([\\p{L}-]+)`, "giu");
+var amounts = (d, t) => {
+  const from = t.search(/\b(?:must|shall|should|will|need to|needs to|have to|has to|agrees? to)\b/i);
+  return from < 0 ? [] : [...t.matchAll(AMOUNT)].filter((m) => m.index > from && !LIMITING.test(t.slice(0, m.index))).map((m) => ({ n: num(m[1]), noun: root(m[2].toLowerCase()), words: m[0] }));
+};
+var RAISE = new RegExp(`\\b(?:reduc|cut|lower|rais|increas|improv|rais)\\w*\\b[^.;]{0,80}?\\b(?<w>by ${N} ?(?:%|percent|per cent))`, "i");
+var CASES = new RegExp(`\\b\\p{L}+s (?:of|lasting|with|worth) (?<w>(?:more than|over|at least) [£€$]?${N}(?: \\p{L}+)?)`, "iu");
+function smaller(old, was, text) {
+  if (old.kind === "not") return [];
+  const why = [], rest = amounts(old, text);
+  for (const a of amounts(old, was)) {
+    const k = rest.findIndex((b2) => b2.noun === a.noun);
+    if (k < 0) continue;
+    const [b] = rest.splice(k, 1);
+    if (b.n < a.n) why.push(`The number is smaller: ${became(a, b)}`);
+  }
+  const r = was.match(RAISE), q = text.match(RAISE);
+  if (r && q && num(q[2]) < num(r[2])) why.push(`The number is smaller: ${became({ words: r.groups.w }, { words: q.groups.w })}`);
+  const c = was.match(CASES), e = text.match(CASES);
+  if (c && e && num(e[2]) > num(c[2])) why.push(`It covers fewer cases: ${became({ words: c.groups.w }, { words: e.groups.w })}`);
+  return why;
+}
+var MO = `(${MONTH_NAMES})`;
+var monthOf = (w) => MONTHS.findIndex((m) => m.startsWith(String(w).toLowerCase().slice(0, 3))) + 1;
+var YEAR = (y) => y ? Number(y) + (String(y).length === 2 ? 2e3 : 0) : 0;
+var REAL = ([, m, d]) => m >= 1 && m <= 12 && d >= 1 && d <= 31;
+var DATES = [
+  [new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MO}\\b(?:\\.?,? (\\d{4}))?`, "i"), (m) => [[YEAR(m[3]), monthOf(m[2]), Number(m[1])]]],
+  [new RegExp(`\\b${MO}\\.? (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b(?! \\d)`, "i"), (m) => [[YEAR(m[3]), monthOf(m[1]), Number(m[2])]]],
+  [/\b(\d{4})([-/.])(\d{1,2})\2(\d{1,2})\b/, (m) => [[YEAR(m[1]), Number(m[3]), Number(m[4])]]],
+  [/\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b/, (m) => [[YEAR(m[3]), Number(m[2]), Number(m[1])]]],
+  [/\b(\d{1,2})([-/])(\d{1,2})\2(\d{4}|\d{2})\b/, (m) => [[YEAR(m[4]), Number(m[3]), Number(m[1])], [YEAR(m[4]), Number(m[1]), Number(m[3])]].filter((x, i, all2) => REAL(x) && (!i || String(x) !== String(all2[0])))],
+  [new RegExp(`\\b(the end of )?${MO}\\.?,? (\\d{4})\\b`, "i"), (m) => [[YEAR(m[3]), monthOf(m[2]), m[1] ? new Date(Date.UTC(YEAR(m[3]), monthOf(m[2]), 0)).getUTCDate() : 31]], (m) => !m[1]],
+  [/(?<=\b(?:by|before|until|till|from|in|of) )(the end of )?((?:19|20)\d\d)\b/i, (m) => [[YEAR(m[2]), 12, 31]], (m) => !m[1]]
+];
 function datesIn(t) {
   const out = [];
-  for (const [r, read] of DATES) for (const m of t.matchAll(new RegExp(r.source, "gi"))) {
+  for (const [r, read, vague] of DATES) for (const m of t.matchAll(new RegExp(r.source, "gi"))) {
     if (out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) continue;
-    const [y, mo, d] = read(m), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
-    out.push({ at: m.index, end: m.index + m[0].length, year: y ? Number(y) : 0, day: MONTHS.indexOf(String(mo).toLowerCase()) * 31 + Number(d), until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] });
+    const days = read(m).filter(REAL), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
+    if (days.length) out.push({ at: m.index, end: m.index + m[0].length, year: days[0][0], days: days.map(([y, mo, d]) => y * 372 + (mo - 1) * 31 + d), iso: days.length === 1 && !vague?.(m) ? days[0].join(" ") : "", until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] });
   }
   return out.sort((a, b) => a.at - b.at);
 }
+var oneForm = (t) => {
+  let out = "", at = 0;
+  for (const d of datesIn(t)) if (d.iso) {
+    out += t.slice(at, d.at) + d.iso;
+    at = d.end;
+  }
+  return (out + t.slice(at)).replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(\d+) weeks\b/g, (_, n) => `${n * 7} days`).replace(/\b(?:one|a) week\b/g, "7 days").replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
+};
 function dates(was, text, ban) {
   return couples(datesIn(was), datesIn(text), was, text).flatMap(([a, b]) => laterDate(a, b, ban));
 }
 function laterDate(a, b, ban) {
   if (!b || !a.year !== !b.year) return [];
-  const later = (b.year - a.year) * 372 + b.day - a.day;
-  if (!later) return [];
+  const apart = daysApart(a, b), later = apart[0];
+  if (!apart.every((x) => x > 0) && !apart.every((x) => x < 0)) return [];
   const wantsLate = a.until || ban && !a.from;
   return (wantsLate ? later < 0 : later > 0) ? [`The date is ${later > 0 ? "later" : "earlier"}: ${became(a, b)}`] : [];
+}
+var daysApart = (a, b) => a.days.flatMap((x) => b.days.map((y) => y - x));
+function unclearDate(was, text) {
+  for (const [a, b] of couples(datesIn(was), datesIn(text), was, text)) {
+    if (!b || !a.year !== !b.year || a.words === b.words) continue;
+    const apart = daysApart(a, b);
+    if (apart.length > 1 && apart.includes(0)) return "Check the date format. The deadline may be the same.";
+    if (apart.some((x) => x > 0) && apart.some((x) => x < 0)) return "Check the date format. The new date can be earlier or later.";
+  }
+  return "";
 }
 var FEW = "(?:board|committee|management|council|leadership|executive|chairs?|directors?|managers?|secretary|treasurer|trustees|organi[sz]ers|moderators)";
 var SEEN = [[3, /\b(?:publicly|in public|open to the public|to the public|to everyone|for everyone|on (?:the|its|our|their) (?:public )?(?:website|web page|homepage)|online|public)\b/i], [2, new RegExp(`\\b(?:to|for|with|among) (?:all |the |our |its |every |each )*(?:members?|residents?|staff|employees|parents|tenants|users|volunteers|participants|students)\\b(?! of (?:the |our |its )?${FEW})`, "i")], [1, new RegExp(`\\b(?:internally|internal|in confidence|confidentially|confidential|privately|in private|(?:up)?on request|(?:to|for|with|among) (?:the |its |our |all )*(?:members? of (?:the |our |its )?)?${FEW}(?: members?)?)\\b`, "i")]];
@@ -1214,7 +1269,9 @@ function numbers(was, text) {
   for (const [l0, l1] of both("limit")) if (l1 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
   for (const [o0, o1] of both("often")) if (o1 && o1.value > o0.value * 1.1) why.push(`It happens less often: ${became(o0, o1)}`);
   for (const [n0, n1] of both("notice")) if (n1 && n1.value < n0.value * 0.99) why.push(`The notice is shorter: ${became(n0, n1)}`);
+  const cases = was.match(CASES)?.groups.w || "";
   if (!often2 && !notice) for (const [a0, a1] of both("least")) {
+    if (cases && cases.includes(a0.words)) continue;
     if (!a1) why.push(`The minimum is gone: “${a0.words}”.`);
     else if (a1.value < a0.value) why.push(`The minimum is lower: ${became(a0, a1)}`);
   }
@@ -1240,9 +1297,11 @@ var phrase = (t) => {
   const x = t.replace(/^[\s,;:.(]+|[\s,;:.)]+$/g, "");
   return x.length > 90 ? x.slice(0, 88).replace(/\s+\S*$/, "") + " …" : x;
 };
+var SAME_BAN = /^(?:every|each|both|anywhere|anything|anyone|anybody|whatsoever|altogether|again|either|also|ever|other|their|under|strictly|please|always|that|this|these|those|such|your|with|from|into|onto|upon|over|and|nor|even|directly|indirectly|then)$/i;
 function wording(was, text, ban) {
   const why = [], parts2 = wordDiff(was, text), long = (t) => (t.match(/[\p{L}\p{N}]+/gu) || []).length >= 2;
-  for (const p of parts2) {
+  for (const [k, p] of parts2.entries()) {
+    if (ban && p.alone && p.type === "new" && /^[\p{L}-]{4,}$/u.test(p.text) && parts2[k + 1]?.type === "same" && !SAME_BAN.test(p.text)) why.push(`A new word limits it: “${p.text}”.`);
     if (!p.alone || !long(p.text)) continue;
     if (p.type === "new" && (CONDITION.test(p.text) || ban && PLACE2.test(p.text))) why.push(`New words limit it: “${phrase(p.text)}”.`);
     if (p.type === "gone" && !CONDITION.test(p.text) && (ban ? /^[,;(]? ?(?:and|or|nor|including)\b/i : HALF).test(p.text)) why.push(`“${phrase(p.text)}” is gone.`);
@@ -1253,12 +1312,13 @@ var OPPOSITE = "One version forbids what the other one asks for.";
 var turnedOf = (p) => Boolean(p.why?.includes(OPPOSITE));
 var HELPERS = new Set("must shall should will would may might can cannot could do does did be been being is are was were has have had need needs not never no longer ever always also only then to it allowed permitted required obliged expected forbidden prohibited banned supposed under any all circumstances at time in case".split(" "));
 var MODAL = new Set("must shall should will may can cannot do does is are never has have need needs not".split(" "));
+var MIRROR = [["delet eras destroy remov wip discard shred", "keep stor hold retain sav"], ["clos shut lock", "open"], ["refus reject declin", "accept admit"], ["exclud omit", "includ"], ["prevent stop block forbid prohibit ban", "allow permit let tolerat"], ["leav vacat", "stay remain"], ["conceal hid withhold", "disclos tell inform report publish show"]].map((x) => x.map((y) => y.split(" ")));
 var root = (w) => w.replace(/(?:ing|ed|es|s)$/, "").replace(/e$/, "").replace(/([^aeiou])\1$/, "$1");
 function action(d, text) {
   const w = longForm(clean(text)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean), m = w.findIndex((x) => MODAL.has(x));
   let i = m >= 0 ? m : clean(d.who || "").split(/\s+/).filter(Boolean).length;
   while (i < w.length && (HELPERS.has(w[i]) || /ly$/.test(w[i]) && !/^(?:apply|supply|reply|rely|comply|imply|multiply|fly)$/.test(w[i]))) i++;
-  return { verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x)).map(root).slice(0, 3) };
+  return { said: w[i] || "", verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x)).map(root).slice(0, 3) };
 }
 var clause = (t) => plain((t.match(/\b(?:unless|without|except|until|before|after|only|if|when|once|provided|other than|apart from)\b.*$/i) || [""])[0]);
 function turn(old, text, now) {
@@ -1267,28 +1327,89 @@ function turn(old, text, now) {
   const a = action(old, was), b = action(now, text), same = a.verb === b.verb && (!a.what.length || !b.what.length || b.what.includes(a.what[0]) || a.what.includes(b.what[0]));
   return same && !(clause(ban) && clause(ask) && clause(ban) !== clause(ask)) ? "sure" : "unsure";
 }
+var STATES = [[/\b(?:closed|shut|locked)\b/i, /\b(?:open|unlocked)\b/i], [/\b(?:clean|tidy|clear)\b/i, /\b(?:dirty|untidy|blocked)\b/i], [/\b(?:confidential|secret|private)\b/i, /\bpublic\b/i], [/\bswitched on\b/i, /\bswitched off\b/i]];
+var either = (list2, a, b, has2) => list2.some(([x, y]) => has2(x, a) && has2(y, b) || has2(y, a) && has2(x, b));
+var mirrored = (old, now) => {
+  if (old.kind === "not" === (now.kind === "not") || sideKey(old.who) !== sideKey(now.who)) return false;
+  const a = action(old, full(old)), b = action(now, full(now));
+  return a.what.some((x) => b.what.includes(x)) && (either(MIRROR, a.verb, b.verb, (list2, w) => list2.includes(w)) || either(STATES, full(old), full(now), (r, t) => r.test(t)));
+};
+var people = (who) => new Set((who || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !NEUTRAL.has(w)).map(root));
+var NEUTRAL = new Set("the a an any each every all no only either both other two three one this that these those their his her its our your and or of for in who that which".split(" "));
+var alike = (old, now) => {
+  if (old.kind === "not" ? now.kind !== "not" : now.kind === "not") return false;
+  const a = action(old, full(old)), b = action(now, full(now)), p = people(old.who), q = people(now.who), same = sideKey(old.who) === sideKey(now.who);
+  if (!a.verb || !(same || [...p].some((w) => q.has(w)))) return false;
+  if (a.verb === b.verb) return a.what.length + b.what.length === 0 || a.what.some((x) => b.what.includes(x));
+  return same && a.what.some((x) => b.what.includes(x)) && (weaker(a.verb, b.verb) || TRY.test(full(now)) && !TRY.test(full(old)));
+};
+var longerIn = (old, was, text) => {
+  const [a, b] = old.kind === "not" ? [measures("most", was)[0], measures("limit", text)[0]] : [measures("limit", was)[0], measures("most", text)[0]];
+  return a && b && b.value > a.value * 1.01 ? [`The time is longer: ${became(a, b)}`] : [];
+};
 var SWITCHED = (old) => `The wording changed from ${old.kind === "not" ? "a prohibition to a requirement" : "a requirement to a prohibition"}. Check if the action is still the same.`;
-var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
+var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|attempts?|endeavou?rs?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
 var ALL = /\b(?:all|every|each)\b/i;
 var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
+var PART = /\b(?:(?:an?|the) )?(?:\w+ )?(?:summary|summaries|parts?|extracts?|excerpts?|outline|overview|selection|sample|half|thirds?|quarters?) of\b/i;
+var partOf = (t) => {
+  const m = t.match(PART);
+  return m && !/\b(?:as|and|or|plus|with|including|also|take|takes)\s*$/i.test(t.slice(0, m.index)) && !/^(?:as|and|or|plus|with|including|also|takes?)\b/i.test(m[0]) ? m[0].toLowerCase() : "";
+};
+var NO_KIND = /^(?:the|an?|its|our|their|his|her|your|my|this|these|those|such|and|or|of|to|in|on|for|by|at|with|within|without|before|after|from|if|when|once|twice|both|other|more|both|\d+)$/;
+function narrower(was, text) {
+  const parts2 = wordDiff(was, text), out = [], list2 = (t) => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  parts2.forEach((p, k) => {
+    const next = parts2[k + 1];
+    if (p.type !== "gone" || next?.type !== "new" || !/^(?:all|every|each|any)\b/i.test(p.text) || ALL.test(next.text)) return;
+    const noun = list2(p.text).filter((w) => !/^(?:all|every|each|any|of|the|its|our|their)$/.test(w)).pop(), now = list2(next.text);
+    if (noun ? root(now.pop() || "") !== root(noun) : parts2[k + 2]?.type !== "same") return;
+    const kind = now.filter((w) => !/^(?:the|its|our|their)$/.test(w));
+    if (noun && kind.length === 2 && kind[1] === "of") kind.pop();
+    if (kind.length && kind.length < 4 && !kind.some((w) => NO_KIND.test(w) || COUNT[w])) out.push(became({ words: p.text }, { words: next.text }));
+  });
+  return out;
+}
+var LESS = [["consult involve", "inform tell notify"], ["ensur guarante secur", "promot encourag support help facilitat"], ["prevent stop end eliminat avoid", "reduc limit minimis minimiz mitigat discourag"], ["repair fix replac", "check inspect report"], ["obtain get", "seek request"], ["refund reimburs pay", "lend credit"], ["publish", "record not fil"]].map((x) => x.map((y) => y.split(" ")));
+var weaker = (a, b) => LESS.some(([x, y]) => x.includes(a) && y.includes(b));
+function weakerVerb(old, was, now, text) {
+  if (old.kind === "not" || now.kind === "not") return [];
+  const a = action(old, was), b = action(now, text);
+  return a.what.some((x) => b.what.includes(x)) && weaker(a.verb, b.verb) ? [`The new verb asks for less: ${became({ words: a.said }, { words: b.said })}`] : [];
+}
+var HEADS = new RegExp(`^(${Object.keys(COUNT).join("|")}|\\d+) (?!(?:minute|hour|day|week|month|year)s?\\b|(?:or|and|to|of)\\b)[\\p{L}]+`, "iu");
+function fewerPeople(old, now) {
+  const a = (old.who || "").match(HEADS), b = (now.who || "").match(HEADS);
+  return a && b && old.kind !== "not" && num(b[1]) < num(a[1]) ? [`Fewer people must do it: ${became({ words: a[0] }, { words: b[0] })}`] : [];
+}
 var FIRM = ["must", "must-not", "required", "responsible", "agrees", "will"];
 var first = (re2, t) => (longForm(t).match(re2) || [""])[0].toLowerCase();
 function softer(old, text, stillDuty, now = {}) {
   const why = [], was = full(old), time = stillDuty ? now.time : first(TIME, text);
-  const undone = !stillDuty && old.kind === "not" && !/\b(?:may|might|can|could|not|never|no)\b/i.test(longForm(text)) && turn(old, text, { kind: "do", who: old.who }) === "sure";
+  const undone = !stillDuty && old.kind === "not" && !/\b(?:may|might|can|could|not|never|no|allowed|permitted)\b/i.test(longForm(text)) && turn(old, text, { kind: "do", who: old.who }) === "sure";
   if (!stillDuty) why.push(undone ? OPPOSITE : "The new sentence is no longer a duty.");
   if (undone) return why;
+  if (!stillDuty && old.kind === "not" && /\b(?:(?:is|are) (?:now |also )?(?:allowed|permitted)|may)\b/i.test(text) && !/\b(?:not|never|no)\b/i.test(longForm(text)) && action(old, was).verb === action({ who: old.who }, text).verb) return ["The old version forbids it, the new one allows it."];
   if (stillDuty && now.rule === "should" && old.rule !== "should") why.push(FIRM.includes(old.rule) && old.word ? `“${old.word}” became “should”.` : "The new sentence only says “should”.");
   const turned = stillDuty ? turn(old, text, now) : "";
-  if (turned === "unsure") return [];
+  if (turned === "unsure") return mirrored(old, now) ? longerIn(old, longForm(was), longForm(text)) : [];
   if (turned === "sure") why.push(OPPOSITE);
   const effort = first(TRY, text);
   if (effort && !first(TRY, was)) why.push(`“${effort}” is new.`);
   if (first(SOME, text) && !first(SOME, was) && first(ALL, was)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
+  else if (old.kind !== "not" && !/^(?:every|each)\b/i.test(old.time) && !audience(was, text).length) why.push(...narrower(was, text));
+  const part = old.kind !== "not" && partOf(text);
+  if (part && !partOf(was)) why.push(`“${part}” is new.`);
+  const few = stillDuty ? fewerPeople(old, now) : [];
+  if (stillDuty) why.push(...few, ...weakerVerb(old, was, now, text));
   if (old.time && !time && !rescheduled(was, text)) why.push(`The time is gone: “${old.time}”.`);
   const vague = (now.vague || []).filter((w) => !(old.vague || []).includes(w));
   if (vague.length) why.push(`${/^\S+$/.test(vague.join(" ")) ? "The new word is" : "The new words are"} vague: “${vague.join("”, “")}”.`);
   why.push(...numbers(longForm(was), longForm(text)), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
+  if (stillDuty && !few.length) for (const x of smaller(old, longForm(was), longForm(text))) {
+    const said = x.match(/“(.+?)”/)[1];
+    if (!why.some((w) => w.includes(said))) why.push(x);
+  }
   if (stillDuty) for (const x of wording(longForm(was), longForm(text), old.kind === "not" && now.kind === "not")) {
     const said = x.match(/“(.+)”/)[1];
     if (![old.time, ...vague, effort].some((w) => w && said.toLowerCase().includes(w.toLowerCase()))) why.push(x);
@@ -1326,8 +1447,15 @@ function compareVersions(before, after) {
     usedNew.add(j);
     changed.push({ before: from[i], after: to[j], likeness: Math.round(s * 100) / 100 });
   }
+  from.forEach((d, i) => {
+    const j = usedOld.has(i) ? -1 : to.findIndex((n, k) => !usedNew.has(k) && (mirrored(d, n) || alike(d, n)));
+    if (j < 0) return;
+    usedOld.add(i);
+    usedNew.add(j);
+    changed.push({ before: d, after: to[j], likeness: Math.round(pairScore(oldForms[i], newForms[j]) * 100) / 100 });
+  });
   const texts = newDocs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading").flatMap((b) => sentences(b.text).map((t) => ({ text: t, line: b.line, file: d.name }))));
-  const taken = new Set([...usedNew].map((j) => to[j].quote)), weaker = [];
+  const taken = new Set([...usedNew].map((j) => to[j].quote)), weaker2 = [];
   const lost = from.filter((_, i) => !usedOld.has(i)).filter((d) => {
     let best = null;
     for (const t of texts) {
@@ -1339,7 +1467,7 @@ function compareVersions(before, after) {
     const j = to.findIndex((n, k) => !usedNew.has(k) && n.quote === best.t.text.replace(/[;,]\s*(?:and|or)?\s*$/i, ""));
     if (j >= 0) usedNew.add(j);
     taken.add(best.t.text);
-    weaker.push({ before: d, after: { ...j >= 0 ? to[j] : { quote: best.t.text, line: best.t.line, file: best.t.file } }, why: softer(d, best.t.text, j >= 0, j >= 0 ? to[j] : {}) });
+    weaker2.push({ before: d, after: { ...j >= 0 ? to[j] : { quote: best.t.text, line: best.t.line, file: best.t.file } }, why: softer(d, best.t.text, j >= 0, j >= 0 ? to[j] : {}) });
     return false;
   });
   const gone = lost.map((d) => {
@@ -1352,15 +1480,16 @@ function compareVersions(before, after) {
   });
   const added = to.filter((_, j) => !usedNew.has(j));
   for (const p of changed) p.why = softer(p.before, full(p.after), true, p.after);
-  for (const p of weaker) if (!p.why.length) changed.push(p);
-  for (const p of /* @__PURE__ */ new Set([...changed, ...weaker])) {
+  for (const p of weaker2) if (!p.why.length) changed.push(p);
+  for (const p of /* @__PURE__ */ new Set([...changed, ...weaker2])) {
     const now = p.after.kind ? full(p.after) : p.after.quote;
     if (p.after.kind && turn(p.before, now, p.after) === "unsure") p.note = SWITCHED(p.before);
     else if (rescheduled(full(p.before), now)) p.note = "The schedule changed. Check if it now happens more or less often.";
+    else if (unclearDate(longForm(full(p.before)), longForm(now))) p.note = unclearDate(longForm(full(p.before)), longForm(now));
   }
-  const turned = [...changed, ...weaker].filter(turnedOf), silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && !p.note && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
+  const turned = [...changed, ...weaker2].filter(turnedOf), silent = [...changed, ...weaker2.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && !p.note && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
   const loud = (p) => !silent.includes(p) && !turned.includes(p);
-  const soft = [...changed.filter((p) => p.why?.length), ...weaker.filter((p) => p.why.length)].filter(loud);
+  const soft = [...changed.filter((p) => p.why?.length), ...weaker2.filter((p) => p.why.length)].filter(loud);
   const other = changed.filter((p) => !p.why?.length).filter(loud);
   for (const x of [turned, soft, other]) x.sort((a, b) => Boolean(b.note) - Boolean(a.note) || from.indexOf(a.before) - from.indexOf(b.before));
   const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
@@ -2043,7 +2172,7 @@ var from64 = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")
 var LONGEST = 12e3;
 var IN_LINE = ["notice", "observer", "sign", "soon", "tell", "trust", "trustWhy"];
 function onlyThese(review2, ids, { named = false } = {}) {
-  const duties = review2.duties.filter((d) => ids.includes(d.id)).map(({ original, partOf, ...d }) => ({ ...d, section: "", file: "", line: 0 })), about = (k) => named && review2[k] || "";
+  const duties = review2.duties.filter((d) => ids.includes(d.id)).map(({ original, partOf: partOf2, ...d }) => ({ ...d, section: "", file: "", line: 0 })), about = (k) => named && review2[k] || "";
   const answers = duties.filter((d) => review2.answers[d.id]).map((d) => {
     const a = current(review2.answers[d.id]);
     return [d.id, Object.fromEntries((lineOf(d, a) ? IN_LINE : ["notice"]).map((k) => [k, a[k]]))];
