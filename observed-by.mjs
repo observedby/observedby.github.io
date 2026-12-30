@@ -836,29 +836,35 @@ var READ = {
   most: [[re(`(?:not|never|no) [^.;]{0,40}?(?<w>(?:more|longer) than ${N}(?: ${U})?)`), (m) => m[3] ? span(m[2], m[3]) : num(m[2])], [new RegExp(`\\b(?:no more than|not more than|at most|a maximum of|up to|no longer than|not longer than|(?:not|never) exceed(?:ing)?) [£€$]?${N}(?: ${U})?`, "i"), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
   share: [[/\bunanim(?:ous(?:ly)?|ity)\b/i, () => 1], [/\bthree[- ]quarters?\b/i, () => 0.75], [/\btwo[- ]thirds?\b/i, () => 0.667], [/\b(\d+) ?(?:%|percent\b|per cent\b)/i, (m) => m[1] / 100], [/\bhalf\b/i, () => 0.5], [/\b(?:simple )?majority\b/i, () => 0.5]]
 };
-var measure = (kind, text) => {
-  for (const [r, value] of READ[kind]) {
-    const m = text.match(r);
-    if (m) return { value: value(m), words: m.groups?.w || m[0] };
-  }
-  return null;
+var measures = (kind, text) => {
+  const out = [];
+  for (const [r, value] of READ[kind]) for (const m of text.matchAll(new RegExp(r.source, "gi"))) if (!out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) out.push({ at: m.index, end: m.index + m[0].length, value: value(m), words: m.groups?.w || m[0] });
+  return out.sort((a, b) => a.at - b.at);
+};
+var couples = (a, b, was, text) => {
+  const front = (list2, t) => list2.map((x, i) => t.slice(i ? list2[i - 1].end : 0, x.at)), f = front(a, was), g = front(b, text), pairs = [], mate = /* @__PURE__ */ new Map();
+  f.forEach((x, i) => g.forEach((y, j) => pairs.push([likeness(x, y), i, j])));
+  for (const [, i, j] of pairs.sort((p, q) => q[0] - p[0] || Math.abs(p[1] - p[2]) - Math.abs(q[1] - q[2]) || p[1] - q[1])) if (!mate.has(i) && ![...mate.values()].includes(j)) mate.set(i, j);
+  return a.map((x, i) => [x, mate.has(i) ? b[mate.get(i)] : null]);
 };
 var became = (a, b) => `“${a.words}” became “${b.words}”.`;
 var MONTHS = "january february march april may june july august september october november december".split(" ");
 var MO = `(${MONTHS.join("|")})`;
 var DATES = [[new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MO}(?:,? (\\d{4}))?\\b`, "i"), (m) => [m[3], m[2], m[1]]], [new RegExp(`\\b${MO} (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b(?! \\d)`, "i"), (m) => [m[3], m[1], m[2]]], [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1], MONTHS[m[2] - 1], m[3]]], [new RegExp(`\\b${MO} (\\d{4})\\b`, "i"), (m) => [m[2], m[1], 31]], [/(?<=\b(?:by|before|until|till|from|in|of) (?:the end of )?)((?:19|20)\d\d)\b/i, (m) => [m[1], "december", 31]]];
-function dateIn(t) {
-  for (const [r, read] of DATES) {
-    const m = t.match(r);
-    if (!m) continue;
+function datesIn(t) {
+  const out = [];
+  for (const [r, read] of DATES) for (const m of t.matchAll(new RegExp(r.source, "gi"))) {
+    if (out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) continue;
     const [y, mo, d] = read(m), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
-    return { year: y ? Number(y) : 0, day: MONTHS.indexOf(String(mo).toLowerCase()) * 31 + Number(d), until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] };
+    out.push({ at: m.index, end: m.index + m[0].length, year: y ? Number(y) : 0, day: MONTHS.indexOf(String(mo).toLowerCase()) * 31 + Number(d), until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] });
   }
-  return null;
+  return out.sort((a, b) => a.at - b.at);
 }
 function dates(was, text, ban) {
-  const a = dateIn(was), b = dateIn(text);
-  if (!a || !b || !a.year !== !b.year) return [];
+  return couples(datesIn(was), datesIn(text), was, text).flatMap(([a, b]) => laterDate(a, b, ban));
+}
+function laterDate(a, b, ban) {
+  if (!b || !a.year !== !b.year) return [];
   const later = (b.year - a.year) * 372 + b.day - a.day;
   if (!later) return [];
   const wantsLate = a.until || ban && !a.from;
@@ -879,26 +885,21 @@ function audience(was, text) {
   return a && b && b.value < a.value && TELLS.test(was) ? [`Fewer people can see it: ${became(a, b)}`] : [];
 }
 function numbers(was, text) {
-  const why = [], both = (kind) => [measure(kind, was), measure(kind, text)];
-  const [l0, l1] = both("limit");
-  if (l0 && l1 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
-  const [o0, o1] = both("often");
-  if (o0 && o1 && o1.value > o0.value * 1.01) why.push(`It happens less often: ${became(o0, o1)}`);
-  const [n0, n1] = both("notice");
-  if (n0 && n1 && n1.value < n0.value * 0.99) why.push(`The notice is shorter: ${became(n0, n1)}`);
-  const [a0, a1] = both("least");
-  if (a0 && !o0 && !n0) {
+  const why = [], both = (kind) => couples(measures(kind, was), measures(kind, text), was, text);
+  const often = measures("often", was).length, notice = measures("notice", was).length;
+  for (const [l0, l1] of both("limit")) if (l1 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
+  for (const [o0, o1] of both("often")) if (o1 && o1.value > o0.value * 1.01) why.push(`It happens less often: ${became(o0, o1)}`);
+  for (const [n0, n1] of both("notice")) if (n1 && n1.value < n0.value * 0.99) why.push(`The notice is shorter: ${became(n0, n1)}`);
+  if (!often && !notice) for (const [a0, a1] of both("least")) {
     if (!a1) why.push(`The minimum is gone: “${a0.words}”.`);
     else if (a1.value < a0.value) why.push(`The minimum is lower: ${became(a0, a1)}`);
   }
-  const [m0, m1] = both("most");
-  if (m0) {
+  for (const [m0, m1] of both("most")) {
     if (!m1) why.push(`The limit is gone: “${m0.words}”.`);
     else if (m1.value > m0.value) why.push(`The limit is higher: ${became(m0, m1)}`);
   }
   if (/\b(?:vot|major|quorum|consent|approv|agree|support|members)/i.test(was)) {
-    const [s0, s1] = both("share");
-    if (s0 && s1 && s1.value < s0.value - 0.01) why.push(`A smaller share is enough: ${became(s0, s1)}`);
+    for (const [s0, s1] of both("share")) if (s1 && s1.value < s0.value - 0.01) why.push(`A smaller share is enough: ${became(s0, s1)}`);
   }
   return why;
 }
@@ -920,6 +921,23 @@ function wording(was, text, ban) {
 }
 var OPPOSITE = "One version forbids what the other one asks for.";
 var turnedOf = (p) => Boolean(p.why?.includes(OPPOSITE));
+var HELPERS = new Set("must shall should will would may might can cannot could do does did be been being is are was were has have had need needs not never no longer ever always also only then to it allowed permitted required obliged expected forbidden prohibited banned supposed under any all circumstances at time in case".split(" "));
+var MODAL = new Set("must shall should will may can cannot do does is are never has have need needs not".split(" "));
+var root = (w) => w.replace(/(?:ing|ed|es|s)$/, "").replace(/e$/, "").replace(/([^aeiou])\1$/, "$1");
+function action(d, text) {
+  const w = longForm(clean(text)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean), m = w.findIndex((x) => MODAL.has(x));
+  let i = m >= 0 ? m : clean(d.who || "").split(/\s+/).filter(Boolean).length;
+  while (i < w.length && (HELPERS.has(w[i]) || /ly$/.test(w[i]) && !/^(?:apply|supply|reply|rely|comply|imply|multiply|fly)$/.test(w[i]))) i++;
+  return { verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x)).map(root).slice(0, 3) };
+}
+var clause = (t) => plain((t.match(/\b(?:unless|without|except|until|before|after|only|if|when|once|provided|other than|apart from)\b.*$/i) || [""])[0]);
+function turn(old, text, now) {
+  const was = full(old), ban = old.kind === "not" ? was : text, ask = old.kind === "not" ? text : was;
+  if (old.kind === "not" === (now.kind === "not") || /\b(?:not|never|no|avoid|without)\b/i.test(longForm(ask)) && !plain(ban).includes(clause(ask) || "-")) return "";
+  const a = action(old, was), b = action(now, text), same = a.verb === b.verb && (!a.what.length || !b.what.length || b.what.includes(a.what[0]) || a.what.includes(b.what[0]));
+  return same && !(clause(ban) && clause(ask) && clause(ban) !== clause(ask)) ? "sure" : "unsure";
+}
+var SWITCHED = (old) => `The wording changed from ${old.kind === "not" ? "a prohibition to a requirement" : "a requirement to a prohibition"}. Check if the action is still the same.`;
 var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
 var ALL = /\b(?:all|every|each)\b/i;
 var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
@@ -929,7 +947,9 @@ function softer(old, text, stillDuty, now = {}) {
   const why = [], was = full(old), time = stillDuty ? now.time : first(TIME, text);
   if (!stillDuty) why.push("The new sentence is no longer a duty.");
   if (stillDuty && now.rule === "should" && old.rule !== "should") why.push(FIRM.includes(old.rule) && old.word ? `“${old.word}” became “should”.` : "The new sentence only says “should”.");
-  if (stillDuty && old.kind === "not" !== (now.kind === "not") && !/\b(?:not|never|no|avoid|without)\b/i.test(longForm(old.kind === "not" ? text : was))) why.push(OPPOSITE);
+  const turned = stillDuty ? turn(old, text, now) : "";
+  if (turned === "unsure") return [];
+  if (turned === "sure") why.push(OPPOSITE);
   const effort = first(TRY, text);
   if (effort && !first(TRY, was)) why.push(`“${effort}” is new.`);
   if (first(SOME, text) && !first(SOME, was) && first(ALL, was)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
@@ -979,7 +999,7 @@ function compareVersions(before, after) {
     let best = null;
     for (const t of texts) {
       if (taken.has(t.text)) continue;
-      const s = Math.max(likeness(d.quote, t.text), covered(d.quote, t.text) >= 0.8 ? CHANGED : 0);
+      const s = Math.max(likeness(d.quote, t.text), Math.max(covered(d.quote, t.text), covered(t.text, d.quote)) >= 0.8 ? CHANGED : 0);
       if (s >= CHANGED && (!best || s > best.s)) best = { s, t };
     }
     if (!best) return true;
@@ -1000,11 +1020,12 @@ function compareVersions(before, after) {
   const added = to.filter((_, j) => !usedNew.has(j));
   for (const p of changed) p.why = softer(p.before, full(p.after), true, p.after);
   for (const p of weaker) if (!p.why.length) changed.push(p);
-  const turned = [...changed, ...weaker].filter(turnedOf), silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
+  for (const p of changed) if (p.after.kind && turn(p.before, full(p.after), p.after) === "unsure") p.note = SWITCHED(p.before);
+  const turned = [...changed, ...weaker].filter(turnedOf), silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && !p.note && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
   const loud = (p) => !silent.includes(p) && !turned.includes(p);
   const soft = [...changed.filter((p) => p.why?.length), ...weaker.filter((p) => p.why.length)].filter(loud);
   const other = changed.filter((p) => !p.why?.length).filter(loud);
-  for (const x of [turned, soft, other]) x.sort((a, b) => from.indexOf(a.before) - from.indexOf(b.before));
+  for (const x of [turned, soft, other]) x.sort((a, b) => Boolean(b.note) - Boolean(a.note) || from.indexOf(a.before) - from.indexOf(b.before));
   const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
   const oldLines = oldDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
   const newLines = newDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
@@ -1043,9 +1064,9 @@ var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} befor
 function lossOf(c) {
   const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
   const more = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
-  const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change" : "changes"} to read` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
+  const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change needs" : "changes need"} your judgement` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
   const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more }, r && { n: r, text: review, more: `The page cannot tell if ${r === 1 ? "it asks" : "they ask"} for less.` }].filter(Boolean);
-  return { n, text, more, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more }], none: heads.length && !n ? "The page found no duty that is weaker or gone." : "" };
+  return { n, text, more, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more }] };
 }
 function compareText(c) {
   const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
@@ -1064,7 +1085,7 @@ function compareText(c) {
   list2("Roles that are no longer mentioned", c.rolesGone, (r) => `${r.label} (${r.duties} ${r.duties === 1 ? "duty" : "duties"} before)`);
   list2("Sections that are gone, although the new text still mentions them", c.stillMentioned, (m) => `${m.heading}: “${cut(m.sentence, 160)}”`);
   list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${cut(say(d), 220)}`);
-  list2("Other changes to read", c.changed, (p) => [`before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
+  list2("Changes that need your judgement", c.changed, (p) => [...p.note ? [p.note] : [], `before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
   if (c.others.length) {
     list2(`Other sentences that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others.slice(0, 40), (x) => `${place(x)}  ${cut(x.text, 200)}`);
     if (c.others.length > 40) L.push(`  … and ${c.others.length - 40} more`, "");
@@ -1435,7 +1456,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.6" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.7" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
@@ -1533,7 +1554,7 @@ ${rows.length} files. ${withLine} have an "Observed by:" line. ${rows.length - w
   }
   if (cmd === "compare") {
     if (o._.length !== 2) return fail("Give two files or two folders: observed-by compare old.md new.md");
-    const strip = (docs, root) => docs.map((d) => ({ ...d, name: path.relative(fs.statSync(root).isDirectory() ? root : path.dirname(root), d.name) || d.name }));
+    const strip = (docs, root2) => docs.map((d) => ({ ...d, name: path.relative(fs.statSync(root2).isDirectory() ? root2 : path.dirname(root2), d.name) || d.name }));
     if (!fs.existsSync(o._[0]) || !fs.existsSync(o._[1])) return fail("One of the two files or folders does not exist.");
     const c = compareVersions(strip(await load([o._[0]]), o._[0]), strip(await load([o._[1]]), o._[1]));
     return write(o.json ? JSON.stringify(c, null, 2) + "\n" : compareText(c));
