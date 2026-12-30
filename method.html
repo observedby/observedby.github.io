@@ -230,8 +230,8 @@
 </tbody>
 </table></div><p>After each test, the missing forms were added. The present version finds 253 of the 271 duties in these twelve texts, with 18 sentences in error. The texts helped to improve the patterns, so expect a worse result on your own text. For this reason, a person confirms every duty and reads the other sentences once. The folder <code>tests/accuracy</code> explains how to repeat the marks.</p>
 <h2 id="how-often-is-the-comparison-right">How often is the comparison right?</h2>
-<p>The numbers above are about finding duties. They say nothing about the comparison of two versions, so it has a test of its own. On 30 December 2026, we wrote 60 pairs of an old and a new sentence with the result that a careful reader would expect. In the first run, the tool gave 53 of these 60 results.</p>
-<p>It called three changes weaker although they were not. In two cases, it only asked for a judgement although the duty had become weaker. It overlooked one opposite and took “can’t” and “cannot” for a change. We corrected these seven cases, so all 60 pairs pass today. They now help us to avoid old errors, but expect a worse result on your own text. The pairs are in the file <code>tests/amendments.mjs</code>.</p>
+<p>The numbers above are about finding duties. They say nothing about the comparison of two versions, so it has a test of its own. On 30 December 2026, we wrote 60 pairs of an old and a new sentence with the result that a careful reader would expect. Version 0.18.7 of the same day gave 48 of these 60 results.</p>
+<p>It called seven changes weaker although they were not, for example when “monthly” became “fortnightly”. In three cases, it only asked for a judgement although the duty had become weaker. It overlooked one opposite and took “can’t” and “cannot” for a change. We corrected these twelve cases, so all 60 pairs pass today. They now help us to avoid old errors, but expect a worse result on your own text. The pairs are in the file <code>tests/amendments.mjs</code>.</p>
 <h2 id="what-the-method-cannot-tell">What the method cannot tell</h2>
 <ul>
 <li>It does not say whether a rule is legal, fair or obeyed.</li>
