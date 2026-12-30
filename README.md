@@ -25,7 +25,7 @@ The search reads English. In six public texts that were new to it, it found 71 o
 
 ## What it cannot tell you
 
-It does not say whether a rule is legal, fair or obeyed. It finds duties by their wording, so it misses some and finds some that are no duties. The marks are the judgement of the people who made them. Do not use it for rules that protect people from violence, abuse or danger. Read [the method](https://observedby.org/method.html) and [privacy and misuse](https://observedby.org/privacy-and-misuse.html).
+It does not say whether a rule is legal, fair or obeyed. It finds duties by their wording, so it misses some and finds some that are not duties. The marks are the judgement of the people who made them. Do not use it for rules that protect people from violence, abuse or danger. Read [the method](https://observedby.org/method.html) and [privacy and misuse](https://observedby.org/privacy-and-misuse.html).
 
 ## Without the software
 

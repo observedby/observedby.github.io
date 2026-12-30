@@ -1208,7 +1208,7 @@ var FIXES = {
   harm: "This rule protects people from harm. Say whom they can tell in confidence. Ask people who are trained for such cases.",
   fine: "No change needed.",
   trust: "Keep the reason next to the duty. Read it again at the next review.",
-  open: "Choose a reply first."
+  open: "Choose an answer first."
 };
 function fixOf(duty, a) {
   const r = resultOf(a);
@@ -1435,7 +1435,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.4" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.5" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
