@@ -164,7 +164,7 @@
 <h2 id="two-people-one-text">Two people, one text</h2>
 <p>The answers are judgements. Let two people mark the same text, each alone. The tool compares the two files, lists the duties with different answers and calculates Cohen’s kappa. This number shows how far two people agree beyond chance: 1 means full agreement, 0 means chance. Then talk only about the duties where you differ.</p>
 <h2 id="two-versions-of-one-text">Two versions of one text</h2>
-<p>The tool looks for the pairs of sentences that are most alike. It then lists the observers that disappeared, the duties that became softer, the duties that disappeared and the new duties. Two duties are opposites only if one version forbids an action and the other one asks for the same action. If a prohibition became a requirement with another verb, both sentences may still say the same, so the page asks you to check them. If a sentence has several deadlines, each one is compared with the one that has the same words in front of it.</p>
+<p>The tool looks for the pairs of sentences that are most alike. It then lists the observers that disappeared, the duties that became softer, the duties that disappeared and the new duties. Two duties are opposites only if one version forbids an action and the other one asks for the same action, for the same people and in the same cases. If a prohibition became a requirement with another verb, both sentences may still say the same, so the page asks you to check them. It also asks you if the new version is about other people or cases: “must admit visitors with a pass” and “must not admit visitors without a pass” go together. If a sentence has several deadlines, each one is compared with the one that has the same words in front of it.</p>
 <p>The large numbers count the duties that now say the opposite, those that are weaker or gone and the changes that need your judgement.</p>
 <p>A duty became softer for one of these reasons:</p>
 <ul>
@@ -269,9 +269,16 @@
 <td class="n">5 of 22</td>
 <td class="n">2 of 18</td>
 </tr>
+<tr>
+<td class="n">40</td>
+<td>0.18.10</td>
+<td class="n">8 of 23</td>
+<td class="n">0 of 17</td>
+</tr>
 </tbody>
-</table></div><p>Each version read these pairs for the first time. After each of the first three tests, we corrected the page, so these pairs now only help us to avoid old errors. In the first set, version 0.18.7 gave 48 of the 60 expected results, the present version gives all 60. The last row counts most for your own text, because nothing was corrected after this test.</p>
-<p>The page hid none of the changes that it missed. Each of them was in the list “Changes that need your judgement”, so please read this list as well. We wrote all four sets ourselves, on 30 December 2026. Sentences from your own rules would test the page better. You can <a href="https://github.com/observedby/observedby.github.io/issues/new?title=The%20comparison%20read%20two%20sentences%20wrongly">send us a pair</a>. The four sets are in the file <code>tests/amendments.mjs</code>.</p>
+</table></div><p>Each version read these pairs for the first time. After the first four tests, we corrected the page, so these pairs now only help us to avoid old errors. In the first set, version 0.18.7 gave 48 of the 60 expected results, the present version gives all 60. The last row counts most for your own text, because nothing was corrected after this test. Version 0.18.9 also missed 8 of the 23 changes in this set. It gave 3 false alarms, all of them opposites that were none.</p>
+<p>The page still misses most changes of this kind: “every gift” became “every gift above 100 euros”, or “three hours late” became “five hours late”.</p>
+<p>The page hid none of the changes that it missed. Each of them was in the list “Changes that need your judgement”, so please read this list as well. We wrote all five sets ourselves, on 30 December 2026. Sentences from your own rules would test the page better. You can <a href="https://github.com/observedby/observedby.github.io/issues/new?title=The%20comparison%20read%20two%20sentences%20wrongly">send us a pair</a>. The five sets are in the file <code>tests/amendments.mjs</code>.</p>
 <h2 id="what-the-method-cannot-tell">What the method cannot tell</h2>
 <ul>
 <li>It does not say whether a rule is legal, fair or obeyed.</li>

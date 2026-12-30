@@ -1165,19 +1165,33 @@ var turnedOf = (p) => Boolean(p.why?.includes(OPPOSITE));
 var HELPERS = new Set("must shall should will would may might can cannot could do does did be been being is are was were has have had need needs not never no longer ever always also only then to it allowed permitted required obliged expected forbidden prohibited banned supposed under any all circumstances at time in case".split(" "));
 var MODAL = new Set("must shall should will may can cannot do does is are never has have need needs not".split(" "));
 var MIRROR = [["delet eras destroy remov wip discard shred", "keep stor hold retain sav"], ["clos shut lock", "open"], ["refus reject declin", "accept admit"], ["exclud omit", "includ"], ["prevent stop block forbid prohibit ban", "allow permit let tolerat"], ["leav vacat", "stay remain"], ["conceal hid withhold", "disclos tell inform report publish show"]].map((x) => x.map((y) => y.split(" ")));
+var BETWEEN = new Set("above after before below beyond during inside outside over through until within without".split(" "));
 var root = (w) => w.replace(/(?:ing|ed|es|s)$/, "").replace(/e$/, "").replace(/([^aeiou])\1$/, "$1");
 function action(d, text) {
   const w = longForm(clean(text)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean), m = w.findIndex((x) => MODAL.has(x));
   let i = m >= 0 ? m : clean(d.who || "").split(/\s+/).filter(Boolean).length;
   while (i < w.length && (HELPERS.has(w[i]) || /ly$/.test(w[i]) && !/^(?:apply|supply|reply|rely|comply|imply|multiply|fly)$/.test(w[i]))) i++;
-  return { said: w[i] || "", verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x)).map(root).slice(0, 3) };
+  return { said: w[i] || "", verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x) && !BETWEEN.has(x)).map(root).slice(0, 3) };
 }
 var clause = (t) => plain((t.match(/\b(?:unless|without|except|until|before|after|only|if|when|once|provided|other than|apart from)\b.*$/i) || [""])[0]);
+var EXCEPTION = /\b(unless|without|except|other than|apart from|save for)\b(.*)$/i;
+var SIDES = "with without|if unless|when unless|above below|above under|over below|over under|more less|more fewer|least more|longer shorter|older younger|before after|before by|until after|until from|inside outside|in outside|within outside|during outside|within beyond|on off".split("|").map((x) => x.split(" "));
+var telling = (t) => clean(t).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !STOP.has(w) && !HELPERS.has(w)).map(root);
+var denials = (t) => (t.replace(/\b(?:under|in) no (?:circumstances?|case|event|way)\b/gi, "").match(/\b(?:not|cannot|never|no|none|nobody)\b/gi) || []).length;
+function elsewhere(ban, ask, verb) {
+  const e = ban.match(EXCEPTION), f = ask.match(EXCEPTION), like = e && f && e[1].toLowerCase() === f[1].toLowerCase() && telling(e[2])[0] === telling(f[2])[0];
+  const named = (m, other) => m && !like && telling(m[2]).some((w) => telling(other).includes(w));
+  if (named(e, ask) || named(f, ban)) return true;
+  const a = e && !like ? ban.slice(0, e.index) : ban, b = f && !like ? ask.slice(0, f.index) : ask, x = telling(a), y = telling(b), has = (t, w) => new RegExp(`\\b${w}\\b`, "i").test(t);
+  const limits = (t) => new RegExp(`\\b(?:for|${verb}\\p{L}*) (?:more|less|fewer|longer|shorter|over|under|at least|at most|up to)\\b`, "iu").test(t);
+  return x.some((w) => !y.includes(w)) && y.some((w) => !x.includes(w)) || Math.max(0, denials(a) - 1) !== denials(b) || limits(a) !== limits(b) || wordDiff(a, b).some((p, k, parts) => p.type === "gone" && parts[k + 1]?.type === "new" && SIDES.some(([v, w]) => has(p.text, v) && has(parts[k + 1].text, w) || has(p.text, w) && has(parts[k + 1].text, v)));
+}
+var forbids = (ask, ban) => (longForm(ask).match(/\b(?:not|never|no|avoid|without)\b(?: (?:an?|the|any|his|her|its|our|your|their|prior|written))* [\p{L}\p{N}]+/giu) || []).some((x) => !plain(ban).includes(plain(x)));
 function turn(old, text, now) {
   const was = full(old), ban = old.kind === "not" ? was : text, ask = old.kind === "not" ? text : was;
-  if (old.kind === "not" === (now.kind === "not") || /\b(?:not|never|no|avoid|without)\b/i.test(longForm(ask)) && !plain(ban).includes(clause(ask) || "-")) return "";
+  if (old.kind === "not" === (now.kind === "not") || forbids(ask, ban)) return "";
   const a = action(old, was), b = action(now, text), same = a.verb === b.verb && (!a.what.length || !b.what.length || b.what.includes(a.what[0]) || a.what.includes(b.what[0]));
-  return same && !(clause(ban) && clause(ask) && clause(ban) !== clause(ask)) ? "sure" : "unsure";
+  return !same ? "unsure" : clause(ban) && clause(ask) && clause(ban) !== clause(ask) && !/^(?:without|unless|except)/.test(clause(ask)) || elsewhere(longForm(ban), longForm(ask), a.verb) ? "other" : "sure";
 }
 var STATES = [[/\b(?:closed|shut|locked)\b/i, /\b(?:open|unlocked)\b/i], [/\b(?:clean|tidy|clear)\b/i, /\b(?:dirty|untidy|blocked)\b/i], [/\b(?:confidential|secret|private)\b/i, /\bpublic\b/i], [/\bswitched on\b/i, /\bswitched off\b/i]];
 var either = (list2, a, b, has) => list2.some(([x, y]) => has(x, a) && has(y, b) || has(y, a) && has(x, b));
@@ -1200,6 +1214,7 @@ var longerIn = (old, was, text) => {
   return a && b && b.value > a.value * 1.01 ? [`The time is longer: ${became(a, b)}`] : [];
 };
 var SWITCHED = (old) => `The wording changed from ${old.kind === "not" ? "a prohibition to a requirement" : "a requirement to a prohibition"}. Check if the action is still the same.`;
+var ELSEWHERE = "The new version is about other people or cases. Check if someone could follow both versions.";
 var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|attempts?|endeavou?rs?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
 var ALL = /\b(?:all|every|each)\b/i;
 var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
@@ -1244,6 +1259,7 @@ function softer(old, text, stillDuty, now = {}) {
   if (!stillDuty && old.kind === "not" && /\b(?:(?:is|are) (?:now |also )?(?:allowed|permitted)|may)\b/i.test(text) && !/\b(?:not|never|no)\b/i.test(longForm(text)) && action(old, was).verb === action({ who: old.who }, text).verb) return ["The old version forbids it, the new one allows it."];
   if (stillDuty && now.rule === "should" && old.rule !== "should") why.push(FIRM.includes(old.rule) && old.word ? `“${old.word}” became “should”.` : "The new sentence only says “should”.");
   const turned = stillDuty ? turn(old, text, now) : "";
+  if (turned === "other") return [];
   if (turned === "unsure") return mirrored(old, now) ? longerIn(old, longForm(was), longForm(text)) : [];
   if (turned === "sure") why.push(OPPOSITE);
   const effort = first(TRY, text);
@@ -1335,7 +1351,9 @@ function compareVersions(before, after) {
   for (const p of weaker2) if (!p.why.length) changed.push(p);
   for (const p of /* @__PURE__ */ new Set([...changed, ...weaker2])) {
     const now = p.after.kind ? full(p.after) : p.after.quote;
-    if (p.after.kind && turn(p.before, now, p.after) === "unsure") p.note = SWITCHED(p.before);
+    const turned2 = p.after.kind ? turn(p.before, now, p.after) : "";
+    if (turned2 === "unsure") p.note = SWITCHED(p.before);
+    else if (turned2 === "other") p.note = ELSEWHERE;
     else if (rescheduled(full(p.before), now)) p.note = "The schedule changed. Check if it now happens more or less often.";
     else if (unclearDate(longForm(full(p.before)), longForm(now))) p.note = unclearDate(longForm(full(p.before)), longForm(now));
   }
@@ -1603,7 +1621,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.9" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.10" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
