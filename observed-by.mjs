@@ -304,7 +304,8 @@ var POWERS = /\b(?:may|can|might|prerogatives?|powers?|rights?|benefits?|not req
 var NUMBER = "(?:\\d+|one|two|three|four|five|six|seven|ten|fourteen|thirty)";
 var UNIT = "(?:working |business |calendar )?(?:minute|hour|day|week|month|year)s?";
 var DATE = "(?:\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|\\d{1,2}:\\d\\d|noon|midnight|the end of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:\\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|may|june|july|august|september|october|november|december)|christmas|easter)";
-var TIME = new RegExp(`\\b(?:within (?:\\S+ ){0,2}?${NUMBER} ${UNIT}|within an? (?:hour|day|week|fortnight|month|year)|(?:by|before) ${DATE}|after ${NUMBER} ${UNIT}|every ${NUMBER} ${UNIT}|(?:once|twice) an? (?:day|week|month|quarter|year)|(?:each|every) (?:other )?(?:day|night|week|fortnight|month|quarter|year|term|edition|meeting|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|on the (?:first|last|\\d+(?:st|nd|rd|th)) (?:working |calendar )?day|at least (?:once|twice|${NUMBER} times)|no later than|(?:at least )?${NUMBER} ${UNIT}[’'] (?:advance )?(?:written )?notice|${NUMBER} ${UNIT} (?:after|before)|on the (?:first|last|\\d+(?:st|nd|rd|th)) of (?:the|each|every) (?:month|quarter|year)|(?:on )?the (?:same|next) (?:day|evening|morning|week)|straight away|right away|at once|immediately|daily|weekly|monthly|quarterly|annually)\\b`, "i");
+var RHYTHM = "daily|nightly|weekly|bi-?weekly|fortnightly|semi-?monthly|monthly|bi-?monthly|quarterly|half-yearly|semi-?annually|bi-?annually|annually";
+var TIME = new RegExp(`\\b(?:within (?:\\S+ ){0,2}?${NUMBER} ${UNIT}|within an? (?:hour|day|week|fortnight|month|year)|(?:by|before) ${DATE}|after ${NUMBER} ${UNIT}|every ${NUMBER} ${UNIT}|(?:once|twice|${NUMBER} times) (?:an?|per|each|every) (?:day|week|fortnight|month|quarter|year)|(?:each|every) (?:other )?(?:working |business |school )?(?:day|weekday|weekend|night|morning|evening|week|fortnight|month|quarter|year|term|edition|meeting|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|on the (?:first|last|\\d+(?:st|nd|rd|th)) (?:working |calendar )?day|at least (?:once|twice|${NUMBER} times)|no later than|(?:at least )?${NUMBER} ${UNIT}[’'] (?:advance )?(?:written )?notice|${NUMBER} ${UNIT} (?:after|before)|on the (?:first|last|\\d+(?:st|nd|rd|th)) of (?:the|each|every) (?:month|quarter|year)|(?:on )?the (?:same|next) (?:day|evening|morning|week)|straight away|right away|at once|immediately|${RHYTHM})\\b`, "i");
 var pieces = (...list2) => new RegExp(list2.join("|"), "i");
 var BARE = /^(?:please )?(?:(?:do|does) not|never|always|do|dos|do[’']s|don[’']?ts?):$/i;
 var exact = (...list2) => new RegExp(list2.join("|"));
@@ -415,7 +416,7 @@ var RULES = [
     "\\b(?:we|they|it|council|company|team) (?:aims?|intends?|plans?|seeks?|strives?) to\\b",
     "\\b(?:we|they|council|company|team|college|school) expects? (?:[\\w’'-]+ ){1,4}?to\\b"
   ) },
-  { id: "time", strength: "possible", label: "States a deadline or a rhythm", example: "Refunds are paid within 14 days.", re: new RegExp(TIME.source.replace("|daily|weekly|monthly|quarterly|annually)\\b", ")\\b|\\b(?:daily|weekly|monthly|quarterly|annually)(?=[.,;]|$)"), "i") },
+  { id: "time", strength: "possible", label: "States a deadline or a rhythm", example: "Refunds are paid within 14 days.", re: new RegExp(TIME.source.replace(`|${RHYTHM})\\b`, `)\\b|\\b(?:${RHYTHM})(?=[.,;]|$)`), "i") },
   { id: "practice", strength: "possible", label: "Says what “we” do or never do", example: "We do not sell your data.", re: pieces(
     `\\bpolicy (?:is )?(?:not )?to (?:not |never )?(?:be|${ORDER2})\\b`,
     "^we (?:only use|use\\b.*\\bonly)\\b",
@@ -748,403 +749,6 @@ var TASK = new RegExp(` (?=and (?:then |also )?(?:${WORK2}) (?:the|an?|all|any|e
 var ruleById = (id) => RULES.find((r) => r.id === id);
 var LISTS = [["verbs", WORK], ["instructions", ORDER.slice(WORK.length)], ["people", PEOPLE], ["done", DONE], ["things, which cannot have a duty", THINGS], ["verbs that are no promise after “we”", WE_NOT], ["words that people read in different ways", VAGUE]];
 
-// src/compare.mjs
-var STOP = new Set("a an the of to in on at for and or by with as is are be been it its this that their his her them they which who any each every all if from under shall must will may not should has have had need needs required requires expected encouraged asked obliged please always never try".split(" "));
-var words = (s) => longForm(clean(s)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !STOP.has(w)).map((w) => w.replace(/(?:ing|ed|es|s)$/, ""));
-var counted = /* @__PURE__ */ new Map();
-function wordCount(text) {
-  let c = counted.get(text);
-  if (c) return c;
-  const w = words(text), m = /* @__PURE__ */ new Map();
-  let n = 0;
-  for (let i = 0; i < w.length; i++) for (const k of [w[i], i ? w[i - 1] + " " + w[i] : null]) if (k) {
-    m.set(k, (m.get(k) || 0) + 1);
-    n++;
-  }
-  if (counted.size > 5e3) counted.clear();
-  counted.set(text, c = { m, n });
-  return c;
-}
-function likeness(a, b, least = 0) {
-  let x = wordCount(a), y = wordCount(b);
-  if (!x.n || !y.n) return 0;
-  if (x.n > y.n) [x, y] = [y, x];
-  if (2 * x.n / (x.n + y.n) < least) return 0;
-  let common = 0;
-  for (const [k, v] of x.m) common += Math.min(v, y.m.get(k) || 0);
-  return 2 * common / (x.n + y.n);
-}
-function covered(a, b) {
-  const x = new Set(words(a)), y = new Set(words(b));
-  if (x.size < 4) return 0;
-  let n = 0;
-  for (const w of x) if (y.has(w)) n++;
-  return n / x.size;
-}
-var bare = (d) => (d.lead ? d.lead.replace(/:$/, "") + " " : "") + d.quote;
-var plain = (t) => clean(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-var full = (d) => bare(d) + (d.topics?.length ? " " + d.topics.join(" ") : "");
-var core = (d) => (d.vague || []).reduce((t, w) => t.replace(new RegExp(`\\b${w}\\b`, "ig"), " "), d.time ? full(d).replace(d.time, " ") : full(d));
-var forms = (d) => ({ bare: bare(d), full: full(d), plain: plain(full(d)), core: core(d), topics: Boolean(d.topics?.length) });
-var pairScore = (a, b) => Math.max(likeness(a.full, b.full, CHANGED), Math.min(0.96, likeness(a.core, b.core, CHANGED)), a.topics || b.topics ? likeness(a.bare, b.bare, CHANGED) : 0);
-var CHANGED = 0.55;
-var SIMILAR = 0.6;
-var asDocs = (x) => typeof x === "string" ? [{ name: "", text: x }] : Array.isArray(x) ? x : [x];
-var tokens = (t) => [...t.matchAll(/(\s*)([\p{L}\p{N}]+(?:[’'.,:-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}])/gu)].map((m) => ({ t: m[2], gap: m[1] !== "" }));
-var SMALL = /^(?:a|an|the|of|to|and|or|in|on|for|is|are|be|it|,)$/i;
-function wordDiff(a, b) {
-  const x = tokens(a), y = tokens(b), n = x.length, m = y.length, same = (i, j) => x[i].t.toLowerCase() === y[j].t.toLowerCase();
-  const t = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = same(i, j) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
-  const steps = [];
-  for (let i = 0, j = 0; i < n || j < m; ) {
-    if (i < n && j < m && same(i, j)) steps.push({ type: "same", old: x[i++], now: y[j++] });
-    else if (i < n && (j === m || t[i + 1][j] >= t[i][j + 1])) steps.push({ type: "gone", old: x[i++] });
-    else steps.push({ type: "new", now: y[j++] });
-  }
-  steps.forEach((s, k) => {
-    if (s.type === "same" && SMALL.test(s.now.t) && steps[k - 1] && steps[k + 1] && ![steps[k - 1].type, steps[k + 1].type].includes("same") && steps[k - 1].type !== steps[k + 1].type) s.type = "both";
-  });
-  const parts = [], join = (list2) => list2.map((w, k) => (k && w.gap ? " " : "") + w.t).join("");
-  for (let k = 0; k < steps.length; ) {
-    let e = k;
-    const still = steps[k].type === "same";
-    while (e < steps.length && steps[e].type === "same" === still) e++;
-    const run = steps.slice(k, e), gone = run.filter((s) => s.old).map((s) => s.old), now = run.filter((s) => s.now).map((s) => s.now);
-    if (still) parts.push({ type: "same", text: join(now), gap: now[0].gap });
-    else {
-      if (gone.length) parts.push({ type: "gone", text: join(gone), gap: gone[0].gap, alone: !now.length });
-      if (now.length) parts.push({ type: "new", text: join(now), gap: now[0].gap || !!gone.length, alone: !gone.length });
-    }
-    k = e;
-  }
-  return parts;
-}
-var COUNT = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, sixty: 60, ninety: 90 };
-var N = `(\\d+(?:[.,]\\d+)*|${Object.keys(COUNT).join("|")})(?: \\(\\d+\\))?`;
-var DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, night: 1, week: 7, fortnight: 14, month: 30, quarter: 91, year: 365 };
-var U = `((?:working |business |calendar |school |clear |full )?(?:${Object.keys(DAYS).join("|")}))s?`;
-var num = (w) => COUNT[w.toLowerCase()] ?? Number(w.replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
-var span = (n, unit) => num(n) * DAYS[unit.toLowerCase().split(" ").pop()] * (/^(?:working|business|school)/i.test(unit) ? 1.4 : 1);
-var EVERY = { daily: 1, nightly: 1, weekly: 7, fortnightly: 14, monthly: 30, quarterly: 91, annually: 365, annual: 365, yearly: 365 };
-var re = (text) => new RegExp(`\\b(?:${text})\\b`, "i");
-var READ = {
-  limit: [[re(`(?:within|no later than|not later than) (?:the (?:next|first) )?${N} ${U}`), (m) => span(m[1], m[2])], [/\bin (?:the next )?(\d+|two|three|four|five|six|seven|ten) ((?:working )?(?:minute|hour|day|week|month)s?)\b/i, (m) => span(m[1], m[2].replace(/s$/, ""))], [/\b(?:immediately|at once|straight away|right away)\b/i, () => 0], [/\bthe same (?:day|evening)\b/i, () => 1], [/\bthe next (?:day|morning)\b/i, () => 2]],
-  often: [[re(`(once|twice|${N} times) (?:a|an|per|each|every|in a) ${U}`), (m) => span("1", m[3]) / ({ once: 1, twice: 2 }[m[1].toLowerCase()] || num(m[2]))], [re(`(?:every|each) (other |second )?(?:${N} )?${U}`), (m) => span(m[2] || "1", m[3]) * (m[1] ? 2 : 1)], [re(`(${Object.keys(EVERY).join("|")})`), (m) => EVERY[m[1].toLowerCase()]]],
-  notice: [[re(`${N} ${U}[’']?(?:s[’']?)? (?:advance |written |prior )*(?:notice|before|in advance|ahead)`), (m) => span(m[1], m[2])]],
-  least: [[re(`(?:at least|no fewer than|no less than|not fewer than|not less than|a minimum of) ${N}(?: ${U})?`), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
-  most: [[re(`(?:not|never|no) [^.;]{0,40}?(?<w>(?:more|longer) than ${N}(?: ${U})?)`), (m) => m[3] ? span(m[2], m[3]) : num(m[2])], [new RegExp(`\\b(?:no more than|not more than|at most|a maximum of|up to|no longer than|not longer than|(?:not|never) exceed(?:ing)?) [£€$]?${N}(?: ${U})?`, "i"), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
-  share: [[/\bunanim(?:ous(?:ly)?|ity)\b/i, () => 1], [/\bthree[- ]quarters?\b/i, () => 0.75], [/\btwo[- ]thirds?\b/i, () => 0.667], [/\b(\d+) ?(?:%|percent\b|per cent\b)/i, (m) => m[1] / 100], [/\bhalf\b/i, () => 0.5], [/\b(?:simple )?majority\b/i, () => 0.5]]
-};
-var measures = (kind, text) => {
-  const out = [];
-  for (const [r, value] of READ[kind]) for (const m of text.matchAll(new RegExp(r.source, "gi"))) if (!out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) out.push({ at: m.index, end: m.index + m[0].length, value: value(m), words: m.groups?.w || m[0] });
-  return out.sort((a, b) => a.at - b.at);
-};
-var couples = (a, b, was, text) => {
-  const front = (list2, t) => list2.map((x, i) => t.slice(i ? list2[i - 1].end : 0, x.at)), f = front(a, was), g = front(b, text), pairs = [], mate = /* @__PURE__ */ new Map();
-  f.forEach((x, i) => g.forEach((y, j) => pairs.push([likeness(x, y), i, j])));
-  for (const [, i, j] of pairs.sort((p, q) => q[0] - p[0] || Math.abs(p[1] - p[2]) - Math.abs(q[1] - q[2]) || p[1] - q[1])) if (!mate.has(i) && ![...mate.values()].includes(j)) mate.set(i, j);
-  return a.map((x, i) => [x, mate.has(i) ? b[mate.get(i)] : null]);
-};
-var became = (a, b) => `“${a.words}” became “${b.words}”.`;
-var MONTHS = "january february march april may june july august september october november december".split(" ");
-var MO = `(${MONTHS.join("|")})`;
-var DATES = [[new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MO}(?:,? (\\d{4}))?\\b`, "i"), (m) => [m[3], m[2], m[1]]], [new RegExp(`\\b${MO} (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b(?! \\d)`, "i"), (m) => [m[3], m[1], m[2]]], [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1], MONTHS[m[2] - 1], m[3]]], [new RegExp(`\\b${MO} (\\d{4})\\b`, "i"), (m) => [m[2], m[1], 31]], [/(?<=\b(?:by|before|until|till|from|in|of) (?:the end of )?)((?:19|20)\d\d)\b/i, (m) => [m[1], "december", 31]]];
-function datesIn(t) {
-  const out = [];
-  for (const [r, read] of DATES) for (const m of t.matchAll(new RegExp(r.source, "gi"))) {
-    if (out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) continue;
-    const [y, mo, d] = read(m), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
-    out.push({ at: m.index, end: m.index + m[0].length, year: y ? Number(y) : 0, day: MONTHS.indexOf(String(mo).toLowerCase()) * 31 + Number(d), until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] });
-  }
-  return out.sort((a, b) => a.at - b.at);
-}
-function dates(was, text, ban) {
-  return couples(datesIn(was), datesIn(text), was, text).flatMap(([a, b]) => laterDate(a, b, ban));
-}
-function laterDate(a, b, ban) {
-  if (!b || !a.year !== !b.year) return [];
-  const later = (b.year - a.year) * 372 + b.day - a.day;
-  if (!later) return [];
-  const wantsLate = a.until || ban && !a.from;
-  return (wantsLate ? later < 0 : later > 0) ? [`The date is ${later > 0 ? "later" : "earlier"}: ${became(a, b)}`] : [];
-}
-var FEW = "(?:board|committee|management|council|leadership|executive|chairs?|directors?|managers?|secretary|treasurer|trustees|organi[sz]ers|moderators)";
-var SEEN = [[3, /\b(?:publicly|in public|open to the public|to the public|to everyone|for everyone|on (?:the|its|our|their) (?:public )?(?:website|web page|homepage)|online|public)\b/i], [2, new RegExp(`\\b(?:to|for|with|among) (?:all |the |our |its |every |each )*(?:members?|residents?|staff|employees|parents|tenants|users|volunteers|participants|students)\\b(?! of (?:the |our |its )?${FEW})`, "i")], [1, new RegExp(`\\b(?:internally|internal|in confidence|confidentially|confidential|privately|in private|(?:up)?on request|(?:to|for|with|among) (?:the |its |our |all )*(?:members? of (?:the |our |its )?)?${FEW}(?: members?)?)\\b`, "i")]];
-var seenBy = (t) => {
-  for (const [value, r] of SEEN) {
-    const m = t.match(r);
-    if (m) return { value, words: m[0] };
-  }
-  return null;
-};
-var TELLS = /\b(?:publish|post|report|share|announce|disclose|display|release|present|explain|make .{0,40}available|tell|inform|send|put)\w*\b/i;
-function audience(was, text) {
-  const a = seenBy(was), b = seenBy(text);
-  return a && b && b.value < a.value && TELLS.test(was) ? [`Fewer people can see it: ${became(a, b)}`] : [];
-}
-function numbers(was, text) {
-  const why = [], both = (kind) => couples(measures(kind, was), measures(kind, text), was, text);
-  const often = measures("often", was).length, notice = measures("notice", was).length;
-  for (const [l0, l1] of both("limit")) if (l1 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
-  for (const [o0, o1] of both("often")) if (o1 && o1.value > o0.value * 1.01) why.push(`It happens less often: ${became(o0, o1)}`);
-  for (const [n0, n1] of both("notice")) if (n1 && n1.value < n0.value * 0.99) why.push(`The notice is shorter: ${became(n0, n1)}`);
-  if (!often && !notice) for (const [a0, a1] of both("least")) {
-    if (!a1) why.push(`The minimum is gone: “${a0.words}”.`);
-    else if (a1.value < a0.value) why.push(`The minimum is lower: ${became(a0, a1)}`);
-  }
-  for (const [m0, m1] of both("most")) {
-    if (!m1) why.push(`The limit is gone: “${m0.words}”.`);
-    else if (m1.value > m0.value) why.push(`The limit is higher: ${became(m0, m1)}`);
-  }
-  if (/\b(?:vot|major|quorum|consent|approv|agree|support|members)/i.test(was)) {
-    for (const [s0, s1] of both("share")) if (s1 && s1.value < s0.value - 0.01) why.push(`A smaller share is enough: ${became(s0, s1)}`);
-  }
-  return why;
-}
-var CONDITION = /^[,(]? ?(?:if|unless|except|where|when|whenever|as far as|as long as|only (?:after|before|during|for|if|in|on|upon|when|where|with)|on request|upon request|subject to|provided|other than|apart from|save for|at (?:its|their|his|her|the) (?:\w+ )?discretion)\b/i;
-var PLACE = /^[,(]? ?(?:with|within|without|for|during|in|inside|on|at|to|from|between|that|who|which|while|near|after|before|until|by|beyond|outside|of)\b/i;
-var HALF = /^[,;(]? ?(?:and|or|then|by|within|before|after|at|on|in|to|with|for|from|every|each|once|twice|including|through|during|until|together|as well as)\b/i;
-var phrase = (t) => {
-  const x = t.replace(/^[\s,;:.(]+|[\s,;:.)]+$/g, "");
-  return x.length > 90 ? x.slice(0, 88).replace(/\s+\S*$/, "") + " …" : x;
-};
-function wording(was, text, ban) {
-  const why = [], parts = wordDiff(was, text), long = (t) => (t.match(/[\p{L}\p{N}]+/gu) || []).length >= 2;
-  for (const p of parts) {
-    if (!p.alone || !long(p.text)) continue;
-    if (p.type === "new" && (CONDITION.test(p.text) || ban && PLACE.test(p.text))) why.push(`New words limit it: “${phrase(p.text)}”.`);
-    if (p.type === "gone" && !CONDITION.test(p.text) && (ban ? /^[,;(]? ?(?:and|or|nor|including)\b/i : HALF).test(p.text)) why.push(`“${phrase(p.text)}” is gone.`);
-  }
-  return why;
-}
-var OPPOSITE = "One version forbids what the other one asks for.";
-var turnedOf = (p) => Boolean(p.why?.includes(OPPOSITE));
-var HELPERS = new Set("must shall should will would may might can cannot could do does did be been being is are was were has have had need needs not never no longer ever always also only then to it allowed permitted required obliged expected forbidden prohibited banned supposed under any all circumstances at time in case".split(" "));
-var MODAL = new Set("must shall should will may can cannot do does is are never has have need needs not".split(" "));
-var root = (w) => w.replace(/(?:ing|ed|es|s)$/, "").replace(/e$/, "").replace(/([^aeiou])\1$/, "$1");
-function action(d, text) {
-  const w = longForm(clean(text)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean), m = w.findIndex((x) => MODAL.has(x));
-  let i = m >= 0 ? m : clean(d.who || "").split(/\s+/).filter(Boolean).length;
-  while (i < w.length && (HELPERS.has(w[i]) || /ly$/.test(w[i]) && !/^(?:apply|supply|reply|rely|comply|imply|multiply|fly)$/.test(w[i]))) i++;
-  return { verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x)).map(root).slice(0, 3) };
-}
-var clause = (t) => plain((t.match(/\b(?:unless|without|except|until|before|after|only|if|when|once|provided|other than|apart from)\b.*$/i) || [""])[0]);
-function turn(old, text, now) {
-  const was = full(old), ban = old.kind === "not" ? was : text, ask = old.kind === "not" ? text : was;
-  if (old.kind === "not" === (now.kind === "not") || /\b(?:not|never|no|avoid|without)\b/i.test(longForm(ask)) && !plain(ban).includes(clause(ask) || "-")) return "";
-  const a = action(old, was), b = action(now, text), same = a.verb === b.verb && (!a.what.length || !b.what.length || b.what.includes(a.what[0]) || a.what.includes(b.what[0]));
-  return same && !(clause(ban) && clause(ask) && clause(ban) !== clause(ask)) ? "sure" : "unsure";
-}
-var SWITCHED = (old) => `The wording changed from ${old.kind === "not" ? "a prohibition to a requirement" : "a requirement to a prohibition"}. Check if the action is still the same.`;
-var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
-var ALL = /\b(?:all|every|each)\b/i;
-var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
-var FIRM = ["must", "must-not", "required", "responsible", "agrees", "will"];
-var first = (re2, t) => (longForm(t).match(re2) || [""])[0].toLowerCase();
-function softer(old, text, stillDuty, now = {}) {
-  const why = [], was = full(old), time = stillDuty ? now.time : first(TIME, text);
-  if (!stillDuty) why.push("The new sentence is no longer a duty.");
-  if (stillDuty && now.rule === "should" && old.rule !== "should") why.push(FIRM.includes(old.rule) && old.word ? `“${old.word}” became “should”.` : "The new sentence only says “should”.");
-  const turned = stillDuty ? turn(old, text, now) : "";
-  if (turned === "unsure") return [];
-  if (turned === "sure") why.push(OPPOSITE);
-  const effort = first(TRY, text);
-  if (effort && !first(TRY, was)) why.push(`“${effort}” is new.`);
-  if (first(SOME, text) && !first(SOME, was) && first(ALL, was)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
-  if (old.time && !time) why.push(`The time is gone: “${old.time}”.`);
-  const vague = (now.vague || []).filter((w) => !(old.vague || []).includes(w));
-  if (vague.length) why.push(`${/^\S+$/.test(vague.join(" ")) ? "The new word is" : "The new words are"} vague: “${vague.join("”, “")}”.`);
-  why.push(...numbers(longForm(was), longForm(text)), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
-  if (stillDuty) for (const x of wording(longForm(was), longForm(text), old.kind === "not" && now.kind === "not")) {
-    const said = x.match(/“(.+)”/)[1];
-    if (![old.time, ...vague, effort].some((w) => w && said.toLowerCase().includes(w.toLowerCase()))) why.push(x);
-  }
-  return why;
-}
-function compareVersions(before, after) {
-  const oldDocs = asDocs(before), newDocs = asDocs(after);
-  const from = oldDocs.flatMap((d) => findDuties(d.text, { file: d.name }));
-  const to = newDocs.flatMap((d) => findDuties(d.text, { file: d.name }));
-  const usedOld = /* @__PURE__ */ new Set(), usedNew = /* @__PURE__ */ new Set(), kept = [], changed = [];
-  const oldForms = from.map(forms), newForms = to.map(forms);
-  const waiting = /* @__PURE__ */ new Map();
-  newForms.forEach((f, j) => waiting.set(f.plain, [...waiting.get(f.plain) || [], j]));
-  oldForms.forEach((f, i) => {
-    const j = waiting.get(f.plain)?.shift();
-    if (j === void 0) return;
-    usedOld.add(i);
-    usedNew.add(j);
-    kept.push({ before: from[i], after: to[j], likeness: 1 });
-  });
-  const pairs = [];
-  oldForms.forEach((a, i) => {
-    if (!usedOld.has(i)) newForms.forEach((b, j) => {
-      if (usedNew.has(j)) return;
-      const s = pairScore(a, b);
-      if (s >= CHANGED) pairs.push([s, i, j]);
-    });
-  });
-  pairs.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
-  for (const [s, i, j] of pairs) {
-    if (usedOld.has(i) || usedNew.has(j)) continue;
-    usedOld.add(i);
-    usedNew.add(j);
-    changed.push({ before: from[i], after: to[j], likeness: Math.round(s * 100) / 100 });
-  }
-  const texts = newDocs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading").flatMap((b) => sentences(b.text).map((t) => ({ text: t, line: b.line, file: d.name }))));
-  const taken = new Set([...usedNew].map((j) => to[j].quote)), weaker = [];
-  const lost = from.filter((_, i) => !usedOld.has(i)).filter((d) => {
-    let best = null;
-    for (const t of texts) {
-      if (taken.has(t.text)) continue;
-      const s = Math.max(likeness(d.quote, t.text), Math.max(covered(d.quote, t.text), covered(t.text, d.quote)) >= 0.8 ? CHANGED : 0);
-      if (s >= CHANGED && (!best || s > best.s)) best = { s, t };
-    }
-    if (!best) return true;
-    const j = to.findIndex((n, k) => !usedNew.has(k) && n.quote === best.t.text.replace(/[;,]\s*(?:and|or)?\s*$/i, ""));
-    if (j >= 0) usedNew.add(j);
-    taken.add(best.t.text);
-    weaker.push({ before: d, after: { ...j >= 0 ? to[j] : { quote: best.t.text, line: best.t.line, file: best.t.file } }, why: softer(d, best.t.text, j >= 0, j >= 0 ? to[j] : {}) });
-    return false;
-  });
-  const gone = lost.map((d) => {
-    let best = null;
-    for (const n of to) {
-      const s = covered(bare(d), full(n));
-      if (s >= SIMILAR && (!best || s > best.likeness)) best = { quote: n.quote, file: n.file, line: n.line, likeness: Math.round(s * 100) / 100 };
-    }
-    return { ...d, similar: best };
-  });
-  const added = to.filter((_, j) => !usedNew.has(j));
-  for (const p of changed) p.why = softer(p.before, full(p.after), true, p.after);
-  for (const p of weaker) if (!p.why.length) changed.push(p);
-  for (const p of changed) if (p.after.kind && turn(p.before, full(p.after), p.after) === "unsure") p.note = SWITCHED(p.before);
-  const turned = [...changed, ...weaker].filter(turnedOf), silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && !p.note && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
-  const loud = (p) => !silent.includes(p) && !turned.includes(p);
-  const soft = [...changed.filter((p) => p.why?.length), ...weaker.filter((p) => p.why.length)].filter(loud);
-  const other = changed.filter((p) => !p.why?.length).filter(loud);
-  for (const x of [turned, soft, other]) x.sort((a, b) => Boolean(b.note) - Boolean(a.note) || from.indexOf(a.before) - from.indexOf(b.before));
-  const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
-  const oldLines = oldDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
-  const newLines = newDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
-  const linesGone = oldLines.filter((l) => !newLines.some((n) => likeness(l.text, n.text) >= CHANGED));
-  const observersGone = [...gone.filter((d) => d.kind === "report" || /observed by|become known|visible|inspect/i.test(d.quote)), ...silent.map((p) => ({ ...p.before, now: { quote: p.after.quote, file: p.after.file, line: p.after.line } }))].sort((a, b) => from.findIndex((d) => d.id === a.id) - from.findIndex((d) => d.id === b.id));
-  const read = (docs) => docs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading" && !/^\W*observed by\W*:/i.test(b.text)).flatMap((b) => sentences(b.text).map((t) => ({ text: t, plain: plain(t), line: b.line, file: d.name }))));
-  const there = new Set(read(newDocs).map((x) => x.plain)), known = from.map((d) => plain(d.quote));
-  const others = read(oldDocs).filter((x) => x.plain && !there.has(x.plain) && !known.some((k) => k.includes(x.plain) || x.plain.includes(k))).map(({ text, line, file }) => ({ text, line, file }));
-  const roles = /* @__PURE__ */ new Map();
-  for (const d of from) {
-    const k = sideKey(d.who);
-    if (k) roles.set(k, { key: k, label: d.who, duties: (roles.get(k)?.duties || 0) + 1 });
-  }
-  const flat = newText.toLowerCase();
-  const isRole = (r) => /^(?:The|A|An|Any|Each|Every) (?:[\p{Lu}][\p{L}’'-]*)(?: [\p{Lu}&][\p{L}’'-]*)*$/u.test(r.label) && !/(?:policy|constitution|rule|form|system|process|period|resolution|amendment|proposal|record|agreement|document|section|sanction)s?$/i.test(r.key) || /(?:member|candidate|chair|secretary|treasurer|guest|host|panel|committee|board|respondent|volunteer|officer|steward|facilitator|mediator)$/.test(r.key);
-  const rolesGone = [...roles.values()].filter((r) => r.key.split(" ").length <= 3 && isRole(r) && !new RegExp(`\\b${r.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(flat));
-  const heads = (docs) => docs.flatMap((d) => blocks(d.text).filter((b) => b.type === "heading").map((b) => b.text.replace(/^[\d.()\s]+/, "").trim()));
-  const newHeads = new Set(heads(newDocs).map((h) => h.toLowerCase()));
-  const sentencesNew = newDocs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading").map((b) => b.text));
-  const stillMentioned = [];
-  for (const h of new Set(heads(oldDocs))) {
-    const k = h.toLowerCase();
-    if (newHeads.has(k) || k.split(/\s+/).length < 2 || k.split(/\s+/).length > 5) continue;
-    const where = sentencesNew.find((t) => t.toLowerCase().includes(k));
-    if (where) {
-      const i = where.toLowerCase().indexOf(k);
-      const a = where.lastIndexOf(". ", i) + 1, b = where.indexOf(". ", i);
-      stillMentioned.push({ heading: h, sentence: where.slice(a, b < 0 ? void 0 : b + 1).trim() });
-    }
-  }
-  return { counts: { before: from.length, after: to.length, kept: kept.length, turned: turned.length, softer: soft.length + silent.length, changed: other.length, gone: gone.length, added: added.length }, gone, observersGone, linesGone, turned, softer: soft, changed: other, added, kept, rolesGone, stillMentioned, others };
-}
-var cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
-var say = (d) => (d.lead ? d.lead.replace(/:$/, "") + " … " : "") + d.quote + (d.topics?.length ? ": " + d.topics.join("; ") : "");
-var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} before, ${c.after} after. ${c.kept} stayed the same, ${c.changed} changed,${c.turned ? ` ${c.turned} now ${c.turned === 1 ? "says" : "say"} the opposite,` : ""} ${c.softer} became softer, ${c.gone} disappeared, ${c.added} ${c.added === 1 ? "is" : "are"} new.`;
-function lossOf(c) {
-  const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
-  const more = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
-  const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change needs" : "changes need"} your judgement` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
-  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more }, r && { n: r, text: review, more: `The page cannot tell if ${r === 1 ? "it asks" : "they ask"} for less.` }].filter(Boolean);
-  return { n, text, more, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more }] };
-}
-function compareText(c) {
-  const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
-  const L = [...h.heads.map((x) => `${x.n} ${x.text}.${x.more && x.text !== h.review ? " " + x.more : ""}`), countsText(c.counts), ""];
-  const list2 = (t, a, f) => {
-    if (a.length) {
-      L.push(t);
-      for (const x of a) L.push(...[].concat(f(x)).map((s) => "  " + s));
-      L.push("");
-    }
-  };
-  const place = (d) => `${d.file ? d.file + ", " : ""}line ${d.line}`;
-  list2("Duties that now say the opposite", c.turned, (p) => [`${place(p.before)}  before: ${cut(say(p.before), 220)}`, `${place(p.after)}  after:  ${cut(say(p.after), 220)}`]);
-  list2("Observers that disappeared", [...c.linesGone.map((l) => ({ l })), ...c.observersGone.map((d) => ({ d }))], ({ l, d }) => l ? `${place(l)}  Observed by: ${cut(l.text, 200)}` : [`${place(d)}  ${cut(say(d), 260)}`, ...d.now ? [`          Now: ${cut(d.now.quote, 160)}`] : [], ...d.similar ? [`          Perhaps covered by ${place(d.similar)}: ${cut(d.similar.quote, 120)}`] : []]);
-  list2(`${other} that became softer`, c.softer, (p) => [`${place(p.before)}  before: ${cut(say(p.before), 220)}`, `${place(p.after)}  after:  ${cut(say(p.after), 220)}`, `          ${p.why.join(" ")}`]);
-  list2("Roles that are no longer mentioned", c.rolesGone, (r) => `${r.label} (${r.duties} ${r.duties === 1 ? "duty" : "duties"} before)`);
-  list2("Sections that are gone, although the new text still mentions them", c.stillMentioned, (m) => `${m.heading}: “${cut(m.sentence, 160)}”`);
-  list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${cut(say(d), 220)}`);
-  list2("Changes that need your judgement", c.changed, (p) => [...p.note ? [p.note] : [], `before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
-  if (c.others.length) {
-    list2(`Other sentences that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others.slice(0, 40), (x) => `${place(x)}  ${cut(x.text, 200)}`);
-    if (c.others.length > 40) L.push(`  … and ${c.others.length - 40} more`, "");
-  }
-  L.push("A missing duty may now be in another document. Read the text before you draw a conclusion.");
-  return L.join("\n") + "\n";
-}
-
-// src/io.mjs
-async function inflateRaw(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-async function unzipEntry(bytes, name) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let e = bytes.length - 22;
-  while (e >= 0 && v.getUint32(e, true) !== 101010256) e--;
-  if (e < 0) throw new Error("This is not a .docx file, or the file is damaged.");
-  const count = v.getUint16(e + 10, true);
-  let p = v.getUint32(e + 16, true);
-  const dec = new TextDecoder();
-  for (let i = 0; i < count; i++) {
-    if (v.getUint32(p, true) !== 33639248) break;
-    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nlen = v.getUint16(p + 28, true);
-    const xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true), at = v.getUint32(p + 42, true);
-    if (dec.decode(bytes.subarray(p + 46, p + 46 + nlen)) === name) {
-      const start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
-      const data = bytes.subarray(start, start + size);
-      return method === 0 ? data : inflateRaw(data);
-    }
-    p += 46 + nlen + xlen + clen;
-  }
-  return null;
-}
-var ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-var unescapeXml = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (m, h, d, n) => h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : ENTITY[n] ?? m);
-async function docxToText(bytes) {
-  const raw = await unzipEntry(bytes, "word/document.xml");
-  if (!raw) throw new Error("This file has no Word text in it.");
-  const xml = new TextDecoder().decode(raw).replace(/<w:del\b[\s\S]*?<\/w:del>/g, "").replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, "");
-  const out = [];
-  for (const [p] of xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
-    const text = [...p.matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br(?: [^>]*)?\/>|<w:cr\/>|<w:noBreakHyphen\/>/g)].map((m) => m[1] !== void 0 ? unescapeXml(m[1]) : /noBreakHyphen/.test(m[0]) ? "-" : /tab/.test(m[0]) ? " " : "\n").join("").trim();
-    if (!text) continue;
-    const heading = p.match(/<w:pStyle w:val="(?:Heading|heading|berschrift|Titre|Kop)\s?(\d)"/);
-    const list2 = /<w:numPr>/.test(p);
-    out.push(heading ? `${"#".repeat(Math.min(6, +heading[1]))} ${text}
-` : list2 ? `- ${text}` : `${text}
-`);
-  }
-  return out.join("\n").replace(/(- [^\n]*)\n(?=[^-\n])/g, "$1\n\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
-}
-async function readFile(name, bytes) {
-  if (/\.docx$/i.test(name)) return docxToText(bytes);
-  if (/\.(?:txt|md|markdown|text)$/i.test(name) || !/\.\w+$/.test(name)) return new TextDecoder().decode(bytes).replace(/^\uFEFF/, "");
-  if (/\.pdf$/i.test(name)) throw new Error("This tool does not open PDF files. Copy the text in the PDF and paste it here.");
-  throw new Error("This type of file is not supported. Use .txt, .md or .docx, or paste the text.");
-}
-
 // src/review.mjs
 var QUESTION_SET = "1.0-draft";
 var RESULTS = {
@@ -1316,6 +920,420 @@ var LIMITS = [
   "The marks are the judgement of the people who made them. Another group may choose other marks."
 ];
 
+// src/compare.mjs
+var STOP = new Set("a an the of to in on at for and or by with as is are be been it its this that their his her them they which who any each every all if from under shall must will may not should has have had need needs required requires expected encouraged asked obliged please always never try".split(" "));
+var NUMERAL = /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fourteen|fifteen|twenty|thirty|sixty|ninety)$/;
+var TELL = /^(?:publish|post|report|share|announce|disclose|release|inform|tell|notify|send)(?:s|es|d|ed|ing)?$/;
+var word = (w) => NUMERAL.test(w) ? "#" : TELL.test(w) ? "tell" : w === "person" ? "people" : w.replace(/(?:ing|ed|es|s)$/, "");
+var words = (s) => longForm(clean(s)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !STOP.has(w)).map(word);
+var counted = /* @__PURE__ */ new Map();
+function wordCount(text) {
+  let c = counted.get(text);
+  if (c) return c;
+  const w = words(text), m = /* @__PURE__ */ new Map();
+  let n = 0;
+  for (let i = 0; i < w.length; i++) for (const k of [w[i], i ? w[i - 1] + " " + w[i] : null]) if (k) {
+    m.set(k, (m.get(k) || 0) + 1);
+    n++;
+  }
+  if (counted.size > 5e3) counted.clear();
+  counted.set(text, c = { m, n });
+  return c;
+}
+function likeness(a, b, least = 0) {
+  let x = wordCount(a), y = wordCount(b);
+  if (!x.n || !y.n) return 0;
+  if (x.n > y.n) [x, y] = [y, x];
+  if (2 * x.n / (x.n + y.n) < least) return 0;
+  let common = 0;
+  for (const [k, v] of x.m) common += Math.min(v, y.m.get(k) || 0);
+  return 2 * common / (x.n + y.n);
+}
+function covered(a, b) {
+  const x = new Set(words(a)), y = new Set(words(b));
+  if (x.size < 4) return 0;
+  let n = 0;
+  for (const w of x) if (y.has(w)) n++;
+  return n / x.size;
+}
+var bare = (d) => (d.lead ? d.lead.replace(/:$/, "") + " " : "") + d.quote;
+var plain = (t) => longForm(clean(t)).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+var full = (d) => bare(d) + (d.topics?.length ? " " + d.topics.join(" ") : "");
+var core = (d) => (d.vague || []).reduce((t, w) => t.replace(new RegExp(`\\b${w}\\b`, "ig"), " "), d.time ? full(d).replace(d.time, " ") : full(d));
+var forms = (d) => ({ bare: bare(d), full: full(d), plain: plain(full(d)), core: core(d), topics: Boolean(d.topics?.length) });
+var pairScore = (a, b) => Math.max(likeness(a.full, b.full, CHANGED), Math.min(0.96, likeness(a.core, b.core, CHANGED)), a.topics || b.topics ? likeness(a.bare, b.bare, CHANGED) : 0);
+var CHANGED = 0.55;
+var SIMILAR = 0.6;
+var asDocs = (x) => typeof x === "string" ? [{ name: "", text: x }] : Array.isArray(x) ? x : [x];
+var tokens = (t) => [...t.matchAll(/(\s*)([\p{L}\p{N}]+(?:[’'.,:-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}])/gu)].map((m) => ({ t: m[2], gap: m[1] !== "" }));
+var SMALL = /^(?:a|an|the|of|to|and|or|in|on|for|is|are|be|it|,)$/i;
+function wordDiff(a, b) {
+  const x = tokens(a), y = tokens(b), n = x.length, m = y.length, same = (i, j) => x[i].t.toLowerCase() === y[j].t.toLowerCase();
+  const t = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = same(i, j) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const steps = [];
+  for (let i = 0, j = 0; i < n || j < m; ) {
+    if (i < n && j < m && same(i, j)) steps.push({ type: "same", old: x[i++], now: y[j++] });
+    else if (i < n && (j === m || t[i + 1][j] >= t[i][j + 1])) steps.push({ type: "gone", old: x[i++] });
+    else steps.push({ type: "new", now: y[j++] });
+  }
+  steps.forEach((s, k) => {
+    if (s.type === "same" && SMALL.test(s.now.t) && steps[k - 1] && steps[k + 1] && ![steps[k - 1].type, steps[k + 1].type].includes("same") && steps[k - 1].type !== steps[k + 1].type) s.type = "both";
+  });
+  const parts = [], join = (list2) => list2.map((w, k) => (k && w.gap ? " " : "") + w.t).join("");
+  for (let k = 0; k < steps.length; ) {
+    let e = k;
+    const still = steps[k].type === "same";
+    while (e < steps.length && steps[e].type === "same" === still) e++;
+    const run = steps.slice(k, e), gone = run.filter((s) => s.old).map((s) => s.old), now = run.filter((s) => s.now).map((s) => s.now);
+    if (still) parts.push({ type: "same", text: join(now), gap: now[0].gap });
+    else {
+      if (gone.length) parts.push({ type: "gone", text: join(gone), gap: gone[0].gap, alone: !now.length });
+      if (now.length) parts.push({ type: "new", text: join(now), gap: now[0].gap || !!gone.length, alone: !gone.length });
+    }
+    k = e;
+  }
+  return parts;
+}
+var COUNT = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, sixty: 60, ninety: 90 };
+var N = `(\\d+(?:[.,]\\d+)*|${Object.keys(COUNT).join("|")})(?: \\(\\d+\\))?`;
+var DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, weekday: 1.4, morning: 1, evening: 1, night: 1, monday: 7, tuesday: 7, wednesday: 7, thursday: 7, friday: 7, saturday: 7, sunday: 7, weekend: 7, week: 7, fortnight: 14, month: 30, quarter: 91, year: 365 };
+var U = `((?:working |business |calendar |school |clear |full )?(?:${Object.keys(DAYS).join("|")}))s?`;
+var num = (w) => COUNT[w.toLowerCase()] ?? Number(w.replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
+var span = (n, unit) => num(n) * DAYS[unit.toLowerCase().split(" ").pop()] * (/^(?:working|business|school)/i.test(unit) ? 1.4 : 1);
+var EVERY = { daily: 1, nightly: 1, weekly: 7, fortnightly: 14, "semi-monthly": 15, semimonthly: 15, monthly: 30, quarterly: 91, "half-yearly": 182, "semi-annually": 182, semiannually: 182, annually: 365, annual: 365, yearly: 365 };
+var re = (text) => new RegExp(`\\b(?:${text})\\b`, "i");
+var READ = {
+  limit: [[re(`(?:within|no later than|not later than) (?:the (?:next|first) )?${N} ${U}`), (m) => span(m[1], m[2])], [/\bin (?:the next )?(\d+|two|three|four|five|six|seven|ten) ((?:working )?(?:minute|hour|day|week|month)s?)\b/i, (m) => span(m[1], m[2].replace(/s$/, ""))], [/\b(?:immediately|at once|straight away|right away)\b/i, () => 0], [/\bthe same (?:day|evening)\b/i, () => 1], [/\bthe next (?:day|morning)\b/i, () => 2]],
+  often: [[re(`(once|twice|${N} times) (?:a|an|per|each|every|in a) ${U}`), (m) => span("1", m[3]) / ({ once: 1, twice: 2 }[m[1].toLowerCase()] || num(m[2]))], [re(`(?:every|each) (other |second )?(?:${N} )?${U}`), (m) => span(m[2] || "1", m[3]) * (m[1] ? 2 : 1)], [re(`(${Object.keys(EVERY).join("|")})`), (m) => EVERY[m[1].toLowerCase()]]],
+  notice: [[re(`${N} ${U}[’']?(?:s[’']?)? (?:advance |written |prior )*(?:notice|before|in advance|ahead)`), (m) => span(m[1], m[2])]],
+  least: [[re(`(?:at least|no fewer than|no less than|not fewer than|not less than|a minimum of) ${N}(?: ${U})?`), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
+  most: [[re(`(?:not|never|no) [^.;]{0,40}?(?<w>(?:more|longer) than [£€$]?${N}(?: ${U})?)`), (m) => m[3] ? span(m[2], m[3]) : num(m[2])], [new RegExp(`\\b(?:no more than|not more than|at most|a maximum of|up to|no longer than|not longer than|(?:not|never) exceed(?:ing)?) [£€$]?${N}(?: ${U})?`, "i"), (m) => m[2] ? span(m[1], m[2]) : num(m[1])]],
+  period: [[re(`for (?:at least |a minimum of )?${N} ${U}`), (m) => span(m[1], m[2])]],
+  share: [[/\bunanim(?:ous(?:ly)?|ity)\b/i, () => 1], [/\bthree[- ]quarters?\b/i, () => 0.75], [/\btwo[- ]thirds?\b/i, () => 0.667], [/\b(\d+) ?(?:%|percent\b|per cent\b)/i, (m) => m[1] / 100], [/\bhalf\b/i, () => 0.5], [/\b(?:simple )?majority\b/i, () => 0.5]]
+};
+var measures = (kind, text) => {
+  const out = [];
+  for (const [r, value] of READ[kind]) for (const m of text.matchAll(new RegExp(r.source, "gi"))) if (!out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) out.push({ at: m.index, end: m.index + m[0].length, value: value(m), words: m.groups?.w || m[0] });
+  return out.sort((a, b) => a.at - b.at);
+};
+var couples = (a, b, was, text) => {
+  const front = (list2, t) => list2.map((x, i) => t.slice(i ? list2[i - 1].end : 0, x.at)), f = front(a, was), g = front(b, text), pairs = [], mate = /* @__PURE__ */ new Map();
+  f.forEach((x, i) => g.forEach((y, j) => pairs.push([likeness(x, y), i, j])));
+  for (const [, i, j] of pairs.sort((p, q) => q[0] - p[0] || Math.abs(p[1] - p[2]) - Math.abs(q[1] - q[2]) || p[1] - q[1])) if (!mate.has(i) && ![...mate.values()].includes(j)) mate.set(i, j);
+  return a.map((x, i) => [x, mate.has(i) ? b[mate.get(i)] : null]);
+};
+var became = (a, b) => `“${a.words}” became “${b.words}”.`;
+var MONTHS = "january february march april may june july august september october november december".split(" ");
+var MO = `(${MONTHS.join("|")})`;
+var DATES = [[new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MO}(?:,? (\\d{4}))?\\b`, "i"), (m) => [m[3], m[2], m[1]]], [new RegExp(`\\b${MO} (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b(?! \\d)`, "i"), (m) => [m[3], m[1], m[2]]], [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1], MONTHS[m[2] - 1], m[3]]], [new RegExp(`\\b${MO} (\\d{4})\\b`, "i"), (m) => [m[2], m[1], 31]], [/(?<=\b(?:by|before|until|till|from|in|of) (?:the end of )?)((?:19|20)\d\d)\b/i, (m) => [m[1], "december", 31]]];
+function datesIn(t) {
+  const out = [];
+  for (const [r, read] of DATES) for (const m of t.matchAll(new RegExp(r.source, "gi"))) {
+    if (out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) continue;
+    const [y, mo, d] = read(m), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
+    out.push({ at: m.index, end: m.index + m[0].length, year: y ? Number(y) : 0, day: MONTHS.indexOf(String(mo).toLowerCase()) * 31 + Number(d), until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+function dates(was, text, ban) {
+  return couples(datesIn(was), datesIn(text), was, text).flatMap(([a, b]) => laterDate(a, b, ban));
+}
+function laterDate(a, b, ban) {
+  if (!b || !a.year !== !b.year) return [];
+  const later = (b.year - a.year) * 372 + b.day - a.day;
+  if (!later) return [];
+  const wantsLate = a.until || ban && !a.from;
+  return (wantsLate ? later < 0 : later > 0) ? [`The date is ${later > 0 ? "later" : "earlier"}: ${became(a, b)}`] : [];
+}
+var FEW = "(?:board|committee|management|council|leadership|executive|chairs?|directors?|managers?|secretary|treasurer|trustees|organi[sz]ers|moderators)";
+var SEEN = [[3, /\b(?:publicly|in public|open to the public|to the public|to everyone|for everyone|on (?:the|its|our|their) (?:public )?(?:website|web page|homepage)|online|public)\b/i], [2, new RegExp(`\\b(?:to|for|with|among) (?:all |the |our |its |every |each )*(?:members?|residents?|staff|employees|parents|tenants|users|volunteers|participants|students)\\b(?! of (?:the |our |its )?${FEW})`, "i")], [1, new RegExp(`\\b(?:internally|internal|in confidence|confidentially|confidential|privately|in private|(?:up)?on request|(?:to|for|with|among) (?:the |its |our |all )*(?:members? of (?:the |our |its )?)?${FEW}(?: members?)?)\\b`, "i")]];
+var seenBy = (t) => {
+  for (const [value, r] of SEEN) {
+    const m = t.match(r);
+    if (m) return { value, words: m[0] };
+  }
+  return null;
+};
+var TELLS = /\b(?:publish|post|report|share|announce|disclose|display|release|present|explain|make .{0,40}available|tell|inform|send|put)\w*\b/i;
+function audience(was, text) {
+  const a = seenBy(was), b = seenBy(text);
+  return a && b && b.value < a.value && TELLS.test(was) ? [`Fewer people can see it: ${became(a, b)}`] : [];
+}
+function numbers(was, text) {
+  const why = [], both = (kind) => couples(measures(kind, was), measures(kind, text), was, text);
+  const often = measures("often", was).length, notice = measures("notice", was).length;
+  for (const [l0, l1] of both("limit")) if (l1 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
+  for (const [o0, o1] of both("often")) if (o1 && o1.value > o0.value * 1.1) why.push(`It happens less often: ${became(o0, o1)}`);
+  for (const [n0, n1] of both("notice")) if (n1 && n1.value < n0.value * 0.99) why.push(`The notice is shorter: ${became(n0, n1)}`);
+  if (!often && !notice) for (const [a0, a1] of both("least")) {
+    if (!a1) why.push(`The minimum is gone: “${a0.words}”.`);
+    else if (a1.value < a0.value) why.push(`The minimum is lower: ${became(a0, a1)}`);
+  }
+  for (const [m0, m1] of both("most")) {
+    if (!m1) why.push(`The limit is gone: “${m0.words}”.`);
+    else if (m1.value > m0.value) why.push(`The limit is higher: ${became(m0, m1)}`);
+  }
+  for (const [p0, p1] of both("period")) if (p1 && p1.value < p0.value * 0.99) why.push(`The period is shorter: ${became(p0, p1)}`);
+  if (/\b(?:vot|major|quorum|consent|approv|agree|support|members)/i.test(was)) {
+    for (const [s0, s1] of both("share")) if (s1 && s1.value < s0.value - 0.01) why.push(`A smaller share is enough: ${became(s0, s1)}`);
+  }
+  return why;
+}
+var TWO_MEANINGS = /\bbi-?(?:weekly|monthly|annual(?:ly)?)\b/i;
+var rescheduled = (was, text) => {
+  const a = longForm(was), b = longForm(text), before = measures("often", a).length > 0, after = measures("often", b).length > 0, two = TWO_MEANINGS.test(a) || TWO_MEANINGS.test(b);
+  return two ? (before || TWO_MEANINGS.test(a)) && (after || dated(b)) && a.match(TWO_MEANINGS)?.[0] !== b.match(TWO_MEANINGS)?.[0] : before && !after && dated(b);
+};
+var CONDITION = /^[,(]? ?(?:if|unless|except|where|when|whenever|as far as|as long as|only (?:after|before|during|for|if|in|on|upon|when|where|with)|on request|upon request|subject to|provided|other than|apart from|save for|at (?:its|their|his|her|the) (?:\w+ )?discretion)\b/i;
+var PLACE = /^[,(]? ?(?:with|within|without|for|during|in|inside|on|at|to|from|between|that|who|which|while|near|after|before|until|by|beyond|outside|of)\b/i;
+var HALF = /^[,;(]? ?(?:and|or|then|by|within|before|after|at|on|in|to|with|for|from|every|each|once|twice|including|through|during|until|together|as well as)\b/i;
+var phrase = (t) => {
+  const x = t.replace(/^[\s,;:.(]+|[\s,;:.)]+$/g, "");
+  return x.length > 90 ? x.slice(0, 88).replace(/\s+\S*$/, "") + " …" : x;
+};
+function wording(was, text, ban) {
+  const why = [], parts = wordDiff(was, text), long = (t) => (t.match(/[\p{L}\p{N}]+/gu) || []).length >= 2;
+  for (const p of parts) {
+    if (!p.alone || !long(p.text)) continue;
+    if (p.type === "new" && (CONDITION.test(p.text) || ban && PLACE.test(p.text))) why.push(`New words limit it: “${phrase(p.text)}”.`);
+    if (p.type === "gone" && !CONDITION.test(p.text) && (ban ? /^[,;(]? ?(?:and|or|nor|including)\b/i : HALF).test(p.text)) why.push(`“${phrase(p.text)}” is gone.`);
+  }
+  return why;
+}
+var OPPOSITE = "One version forbids what the other one asks for.";
+var turnedOf = (p) => Boolean(p.why?.includes(OPPOSITE));
+var HELPERS = new Set("must shall should will would may might can cannot could do does did be been being is are was were has have had need needs not never no longer ever always also only then to it allowed permitted required obliged expected forbidden prohibited banned supposed under any all circumstances at time in case".split(" "));
+var MODAL = new Set("must shall should will may can cannot do does is are never has have need needs not".split(" "));
+var root = (w) => w.replace(/(?:ing|ed|es|s)$/, "").replace(/e$/, "").replace(/([^aeiou])\1$/, "$1");
+function action(d, text) {
+  const w = longForm(clean(text)).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean), m = w.findIndex((x) => MODAL.has(x));
+  let i = m >= 0 ? m : clean(d.who || "").split(/\s+/).filter(Boolean).length;
+  while (i < w.length && (HELPERS.has(w[i]) || /ly$/.test(w[i]) && !/^(?:apply|supply|reply|rely|comply|imply|multiply|fly)$/.test(w[i]))) i++;
+  return { verb: root(w[i] || ""), what: w.slice(i + 1).filter((x) => !STOP.has(x)).map(root).slice(0, 3) };
+}
+var clause = (t) => plain((t.match(/\b(?:unless|without|except|until|before|after|only|if|when|once|provided|other than|apart from)\b.*$/i) || [""])[0]);
+function turn(old, text, now) {
+  const was = full(old), ban = old.kind === "not" ? was : text, ask = old.kind === "not" ? text : was;
+  if (old.kind === "not" === (now.kind === "not") || /\b(?:not|never|no|avoid|without)\b/i.test(longForm(ask)) && !plain(ban).includes(clause(ask) || "-")) return "";
+  const a = action(old, was), b = action(now, text), same = a.verb === b.verb && (!a.what.length || !b.what.length || b.what.includes(a.what[0]) || a.what.includes(b.what[0]));
+  return same && !(clause(ban) && clause(ask) && clause(ban) !== clause(ask)) ? "sure" : "unsure";
+}
+var SWITCHED = (old) => `The wording changed from ${old.kind === "not" ? "a prohibition to a requirement" : "a requirement to a prohibition"}. Check if the action is still the same.`;
+var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
+var ALL = /\b(?:all|every|each)\b/i;
+var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
+var FIRM = ["must", "must-not", "required", "responsible", "agrees", "will"];
+var first = (re2, t) => (longForm(t).match(re2) || [""])[0].toLowerCase();
+function softer(old, text, stillDuty, now = {}) {
+  const why = [], was = full(old), time = stillDuty ? now.time : first(TIME, text);
+  const undone = !stillDuty && old.kind === "not" && !/\b(?:may|might|can|could|not|never|no)\b/i.test(longForm(text)) && turn(old, text, { kind: "do", who: old.who }) === "sure";
+  if (!stillDuty) why.push(undone ? OPPOSITE : "The new sentence is no longer a duty.");
+  if (undone) return why;
+  if (stillDuty && now.rule === "should" && old.rule !== "should") why.push(FIRM.includes(old.rule) && old.word ? `“${old.word}” became “should”.` : "The new sentence only says “should”.");
+  const turned = stillDuty ? turn(old, text, now) : "";
+  if (turned === "unsure") return [];
+  if (turned === "sure") why.push(OPPOSITE);
+  const effort = first(TRY, text);
+  if (effort && !first(TRY, was)) why.push(`“${effort}” is new.`);
+  if (first(SOME, text) && !first(SOME, was) && first(ALL, was)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
+  if (old.time && !time && !rescheduled(was, text)) why.push(`The time is gone: “${old.time}”.`);
+  const vague = (now.vague || []).filter((w) => !(old.vague || []).includes(w));
+  if (vague.length) why.push(`${/^\S+$/.test(vague.join(" ")) ? "The new word is" : "The new words are"} vague: “${vague.join("”, “")}”.`);
+  why.push(...numbers(longForm(was), longForm(text)), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
+  if (stillDuty) for (const x of wording(longForm(was), longForm(text), old.kind === "not" && now.kind === "not")) {
+    const said = x.match(/“(.+)”/)[1];
+    if (![old.time, ...vague, effort].some((w) => w && said.toLowerCase().includes(w.toLowerCase()))) why.push(x);
+  }
+  return why;
+}
+var ASKS_FIRST = /\b(?:ask|permission|consent|approv\w+|agree\w*)\b/i;
+function compareVersions(before, after) {
+  const oldDocs = asDocs(before), newDocs = asDocs(after);
+  const from = oldDocs.flatMap((d) => findDuties(d.text, { file: d.name }));
+  const to = newDocs.flatMap((d) => findDuties(d.text, { file: d.name }));
+  const usedOld = /* @__PURE__ */ new Set(), usedNew = /* @__PURE__ */ new Set(), kept = [], changed = [];
+  const oldForms = from.map(forms), newForms = to.map(forms);
+  const waiting = /* @__PURE__ */ new Map();
+  newForms.forEach((f, j) => waiting.set(f.plain, [...waiting.get(f.plain) || [], j]));
+  oldForms.forEach((f, i) => {
+    const j = waiting.get(f.plain)?.shift();
+    if (j === void 0) return;
+    usedOld.add(i);
+    usedNew.add(j);
+    kept.push({ before: from[i], after: to[j], likeness: 1 });
+  });
+  const pairs = [];
+  oldForms.forEach((a, i) => {
+    if (!usedOld.has(i)) newForms.forEach((b, j) => {
+      if (usedNew.has(j)) return;
+      const s = pairScore(a, b);
+      if (s >= CHANGED) pairs.push([s, i, j]);
+    });
+  });
+  pairs.sort((p, q) => q[0] - p[0] || p[1] - q[1] || p[2] - q[2]);
+  for (const [s, i, j] of pairs) {
+    if (usedOld.has(i) || usedNew.has(j)) continue;
+    usedOld.add(i);
+    usedNew.add(j);
+    changed.push({ before: from[i], after: to[j], likeness: Math.round(s * 100) / 100 });
+  }
+  const texts = newDocs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading").flatMap((b) => sentences(b.text).map((t) => ({ text: t, line: b.line, file: d.name }))));
+  const taken = new Set([...usedNew].map((j) => to[j].quote)), weaker = [];
+  const lost = from.filter((_, i) => !usedOld.has(i)).filter((d) => {
+    let best = null;
+    for (const t of texts) {
+      if (taken.has(t.text)) continue;
+      const least = d.kind === "not" && /\b(?:unless|without|except)\b/i.test(d.quote) && ASKS_FIRST.test(t.text) ? 0.6 : 0.8, s = Math.max(likeness(d.quote, t.text), Math.max(covered(d.quote, t.text), covered(t.text, d.quote)) >= least ? CHANGED : 0);
+      if (s >= CHANGED && (!best || s > best.s)) best = { s, t };
+    }
+    if (!best) return true;
+    const j = to.findIndex((n, k) => !usedNew.has(k) && n.quote === best.t.text.replace(/[;,]\s*(?:and|or)?\s*$/i, ""));
+    if (j >= 0) usedNew.add(j);
+    taken.add(best.t.text);
+    weaker.push({ before: d, after: { ...j >= 0 ? to[j] : { quote: best.t.text, line: best.t.line, file: best.t.file } }, why: softer(d, best.t.text, j >= 0, j >= 0 ? to[j] : {}) });
+    return false;
+  });
+  const gone = lost.map((d) => {
+    let best = null;
+    for (const n of to) {
+      const s = covered(bare(d), full(n));
+      if (s >= SIMILAR && (!best || s > best.likeness)) best = { quote: n.quote, file: n.file, line: n.line, likeness: Math.round(s * 100) / 100 };
+    }
+    return { ...d, similar: best };
+  });
+  const added = to.filter((_, j) => !usedNew.has(j));
+  for (const p of changed) p.why = softer(p.before, full(p.after), true, p.after);
+  for (const p of weaker) if (!p.why.length) changed.push(p);
+  for (const p of /* @__PURE__ */ new Set([...changed, ...weaker])) {
+    const now = p.after.kind ? full(p.after) : p.after.quote;
+    if (p.after.kind && turn(p.before, now, p.after) === "unsure") p.note = SWITCHED(p.before);
+    else if (rescheduled(full(p.before), now)) p.note = "The schedule changed. Check if it now happens more or less often.";
+  }
+  const turned = [...changed, ...weaker].filter(turnedOf), silent = [...changed, ...weaker.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && !p.note && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
+  const loud = (p) => !silent.includes(p) && !turned.includes(p);
+  const soft = [...changed.filter((p) => p.why?.length), ...weaker.filter((p) => p.why.length)].filter(loud);
+  const other = changed.filter((p) => !p.why?.length).filter(loud);
+  for (const x of [turned, soft, other]) x.sort((a, b) => Boolean(b.note) - Boolean(a.note) || from.indexOf(a.before) - from.indexOf(b.before));
+  const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
+  const oldLines = oldDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
+  const newLines = newDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
+  const linesGone = oldLines.filter((l) => !newLines.some((n) => likeness(l.text, n.text) >= CHANGED));
+  const observersGone = [...gone.filter((d) => d.kind === "report" || /observed by|become known|visible|inspect/i.test(d.quote)), ...silent.map((p) => ({ ...p.before, now: { quote: p.after.quote, file: p.after.file, line: p.after.line } }))].sort((a, b) => from.findIndex((d) => d.id === a.id) - from.findIndex((d) => d.id === b.id));
+  const read = (docs) => docs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading" && !/^\W*observed by\W*:/i.test(b.text)).flatMap((b) => sentences(b.text).map((t) => ({ text: t, plain: plain(t), line: b.line, file: d.name }))));
+  const there = new Set(read(newDocs).map((x) => x.plain)), known = from.map((d) => plain(d.quote));
+  const others = read(oldDocs).filter((x) => x.plain && !there.has(x.plain) && !known.some((k) => k.includes(x.plain) || x.plain.includes(k))).map(({ text, line, file }) => ({ text, line, file }));
+  const roles = /* @__PURE__ */ new Map();
+  for (const d of from) {
+    const k = sideKey(d.who);
+    if (k) roles.set(k, { key: k, label: d.who, duties: (roles.get(k)?.duties || 0) + 1 });
+  }
+  const flat = newText.toLowerCase();
+  const isRole = (r) => /^(?:The|A|An|Any|Each|Every) (?:[\p{Lu}][\p{L}’'-]*)(?: [\p{Lu}&][\p{L}’'-]*)*$/u.test(r.label) && !/(?:policy|constitution|rule|form|system|process|period|resolution|amendment|proposal|record|agreement|document|section|sanction)s?$/i.test(r.key) || /(?:member|candidate|chair|secretary|treasurer|guest|host|panel|committee|board|respondent|volunteer|officer|steward|facilitator|mediator)$/.test(r.key);
+  const rolesGone = [...roles.values()].filter((r) => r.key.split(" ").length <= 3 && isRole(r) && !new RegExp(`\\b${r.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(flat));
+  const heads = (docs) => docs.flatMap((d) => blocks(d.text).filter((b) => b.type === "heading").map((b) => b.text.replace(/^[\d.()\s]+/, "").trim()));
+  const newHeads = new Set(heads(newDocs).map((h) => h.toLowerCase()));
+  const sentencesNew = newDocs.flatMap((d) => blocks(d.text).filter((b) => b.type !== "heading").map((b) => b.text));
+  const stillMentioned = [];
+  for (const h of new Set(heads(oldDocs))) {
+    const k = h.toLowerCase();
+    if (newHeads.has(k) || k.split(/\s+/).length < 2 || k.split(/\s+/).length > 5) continue;
+    const where = sentencesNew.find((t) => t.toLowerCase().includes(k));
+    if (where) {
+      const i = where.toLowerCase().indexOf(k);
+      const a = where.lastIndexOf(". ", i) + 1, b = where.indexOf(". ", i);
+      stillMentioned.push({ heading: h, sentence: where.slice(a, b < 0 ? void 0 : b + 1).trim() });
+    }
+  }
+  return { counts: { before: from.length, after: to.length, kept: kept.length, turned: turned.length, softer: soft.length + silent.length, changed: other.length, gone: gone.length, added: added.length }, gone, observersGone, linesGone, turned, softer: soft, changed: other, added, kept, rolesGone, stillMentioned, others };
+}
+var cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+var say = (d) => (d.lead ? d.lead.replace(/:$/, "") + " … " : "") + d.quote + (d.topics?.length ? ": " + d.topics.join("; ") : "");
+var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} before, ${c.after} after. ${c.kept} stayed the same, ${c.changed} changed,${c.turned ? ` ${c.turned} now ${c.turned === 1 ? "says" : "say"} the opposite,` : ""} ${c.softer} became softer, ${c.gone} disappeared, ${c.added} ${c.added === 1 ? "is" : "are"} new.`;
+function lossOf(c) {
+  const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
+  const more = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
+  const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change needs" : "changes need"} your judgement` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
+  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more }, r && { n: r, text: review, more: `The page cannot tell if ${r === 1 ? "it asks" : "they ask"} for less.` }].filter(Boolean);
+  return { n, text, more, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more }] };
+}
+function compareText(c) {
+  const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
+  const L = [...h.heads.map((x) => `${x.n} ${x.text}.${x.more && x.text !== h.review ? " " + x.more : ""}`), countsText(c.counts), ""];
+  const list2 = (t, a, f) => {
+    if (a.length) {
+      L.push(t);
+      for (const x of a) L.push(...[].concat(f(x)).map((s) => "  " + s));
+      L.push("");
+    }
+  };
+  const place = (d) => `${d.file ? d.file + ", " : ""}line ${d.line}`;
+  list2("Duties that now say the opposite", c.turned, (p) => [`${place(p.before)}  before: ${cut(say(p.before), 220)}`, `${place(p.after)}  after:  ${cut(say(p.after), 220)}`]);
+  list2("Observers that disappeared", [...c.linesGone.map((l) => ({ l })), ...c.observersGone.map((d) => ({ d }))], ({ l, d }) => l ? `${place(l)}  Observed by: ${cut(l.text, 200)}` : [`${place(d)}  ${cut(say(d), 260)}`, ...d.now ? [`          Now: ${cut(d.now.quote, 160)}`] : [], ...d.similar ? [`          Perhaps covered by ${place(d.similar)}: ${cut(d.similar.quote, 120)}`] : []]);
+  list2(`${other} that became softer`, c.softer, (p) => [`${place(p.before)}  before: ${cut(say(p.before), 220)}`, `${place(p.after)}  after:  ${cut(say(p.after), 220)}`, `          ${[...p.why, ...p.note ? [p.note] : []].join(" ")}`]);
+  list2("Roles that are no longer mentioned", c.rolesGone, (r) => `${r.label} (${r.duties} ${r.duties === 1 ? "duty" : "duties"} before)`);
+  list2("Sections that are gone, although the new text still mentions them", c.stillMentioned, (m) => `${m.heading}: “${cut(m.sentence, 160)}”`);
+  list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${cut(say(d), 220)}`);
+  list2("Changes that need your judgement", c.changed, (p) => [...p.note ? [p.note] : [], `before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
+  if (c.others.length) {
+    list2(`Other sentences that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others.slice(0, 40), (x) => `${place(x)}  ${cut(x.text, 200)}`);
+    if (c.others.length > 40) L.push(`  … and ${c.others.length - 40} more`, "");
+  }
+  L.push("A missing duty may now be in another document. Read the text before you draw a conclusion.");
+  return L.join("\n") + "\n";
+}
+
+// src/io.mjs
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzipEntry(bytes, name) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let e = bytes.length - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 101010256) e--;
+  if (e < 0) throw new Error("This is not a .docx file, or the file is damaged.");
+  const count = v.getUint16(e + 10, true);
+  let p = v.getUint32(e + 16, true);
+  const dec = new TextDecoder();
+  for (let i = 0; i < count; i++) {
+    if (v.getUint32(p, true) !== 33639248) break;
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nlen = v.getUint16(p + 28, true);
+    const xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true), at = v.getUint32(p + 42, true);
+    if (dec.decode(bytes.subarray(p + 46, p + 46 + nlen)) === name) {
+      const start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      const data = bytes.subarray(start, start + size);
+      return method === 0 ? data : inflateRaw(data);
+    }
+    p += 46 + nlen + xlen + clen;
+  }
+  return null;
+}
+var ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+var unescapeXml = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (m, h, d, n) => h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : ENTITY[n] ?? m);
+async function docxToText(bytes) {
+  const raw = await unzipEntry(bytes, "word/document.xml");
+  if (!raw) throw new Error("This file has no Word text in it.");
+  const xml = new TextDecoder().decode(raw).replace(/<w:del\b[\s\S]*?<\/w:del>/g, "").replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, "");
+  const out = [];
+  for (const [p] of xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
+    const text = [...p.matchAll(/<w:t(?: [^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br(?: [^>]*)?\/>|<w:cr\/>|<w:noBreakHyphen\/>/g)].map((m) => m[1] !== void 0 ? unescapeXml(m[1]) : /noBreakHyphen/.test(m[0]) ? "-" : /tab/.test(m[0]) ? " " : "\n").join("").trim();
+    if (!text) continue;
+    const heading = p.match(/<w:pStyle w:val="(?:Heading|heading|berschrift|Titre|Kop)\s?(\d)"/);
+    const list2 = /<w:numPr>/.test(p);
+    out.push(heading ? `${"#".repeat(Math.min(6, +heading[1]))} ${text}
+` : list2 ? `- ${text}` : `${text}
+`);
+  }
+  return out.join("\n").replace(/(- [^\n]*)\n(?=[^-\n])/g, "$1\n\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+async function readFile(name, bytes) {
+  if (/\.docx$/i.test(name)) return docxToText(bytes);
+  if (/\.(?:txt|md|markdown|text)$/i.test(name) || !/\.\w+$/.test(name)) return new TextDecoder().decode(bytes).replace(/^\uFEFF/, "");
+  if (/\.pdf$/i.test(name)) throw new Error("This tool does not open PDF files. Copy the text in the PDF and paste it here.");
+  throw new Error("This type of file is not supported. Use .txt, .md or .docx, or paste the text.");
+}
+
 // src/docx.mjs
 var TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -1456,7 +1474,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.7" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.8" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
