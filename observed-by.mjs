@@ -1115,11 +1115,41 @@ function audience(was, text) {
   const a = seenBy(was), b = seenBy(text);
   return a && b && b.value < a.value && TELLS.test(was) ? [`Fewer people can see it: ${became(a, b)}`] : [];
 }
-function numbers(was, text) {
+var UNDONE = /\b(?:must|shall|should|will|may|can|could|do|does|to|is|are)(?: not|n[’']t| never)\b[^.;,]{0,20}?\b(?:fail|refus|neglect|omit|forget|miss|skip|delay|postpone)\w*\b/i;
+var EITHER = /\b(?:unless|except|without|until|till|unanswered|unpaid|unresolved|open|pending|waiting)\b/i;
+var CEILING = /\b(?:(?:more|less) (?:often|frequently|regularly) than|(?:no|not|never)(?: [\p{L}’'-]+){0,8} more than|oftener than|at most|no more than|not more than|up to|a maximum of|limit(?:s|ed)?\b[^.;]{0,60}? to)(?: about| only)?\s*$/iu;
+var LOOK = "The timing changed. Check if it is a deadline or a restriction.";
+var meaning = (ban, kind, was, m) => {
+  const front = was.slice(0, m.at);
+  if (UNDONE.test(front)) return 1;
+  if (kind === "often") return CEILING.test(front) ? -1 : ban ? 0 : 1;
+  return !ban ? 1 : EITHER.test(front) ? 0 : -1;
+};
+function timing(was, text) {
+  let note = "";
+  for (const kind of ["limit", "often"]) for (const [a, b] of couples(measures(kind, was), measures(kind, text), was, text)) {
+    if (!b || Math.abs(b.value - a.value) <= a.value * 0.05) continue;
+    const m = meaning(true, kind, was, a);
+    if (!m) return LOOK;
+    if (m < 0 && b.value > a.value) note ||= kind === "limit" ? `The ban covers more time: ${became(a, b)}` : `It may happen less often: ${became(a, b)}`;
+  }
+  return note;
+}
+function numbers(was, text, ban) {
   const why = [], both = (kind) => couples(measures(kind, was), measures(kind, text), was, text);
   const often = measures("often", was).length, notice = measures("notice", was).length;
-  for (const [l0, l1] of both("limit")) if (l1 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
-  for (const [o0, o1] of both("often")) if (o1 && o1.value > o0.value * 1.1) why.push(`It happens less often: ${became(o0, o1)}`);
+  for (const [l0, l1] of both("limit")) {
+    const m = meaning(ban, "limit", was, l0);
+    if (l1 && m > 0 && l1.value > l0.value * 1.01) why.push(`The time limit is longer: ${became(l0, l1)}`);
+    if (l1 && m < 0 && l1.value < l0.value * 0.99) why.push(`The ban covers less time: ${became(l0, l1)}`);
+  }
+  const counted2 = [];
+  for (const [o0, o1] of both("often")) {
+    const m = meaning(ban, "often", was, o0);
+    if (o1) counted2.push(o0);
+    if (o1 && m > 0 && o1.value > o0.value * 1.1) why.push(`It happens less often: ${became(o0, o1)}`);
+    if (o1 && m < 0 && o1.value < o0.value * 0.9) why.push(`It may happen more often: ${became(o0, o1)}`);
+  }
   for (const [n0, n1] of both("notice")) if (n1 && n1.value < n0.value * 0.99) why.push(`The notice is shorter: ${became(n0, n1)}`);
   const cases = was.match(CASES)?.groups.w || "";
   if (!often && !notice) for (const [a0, a1] of both("least")) {
@@ -1128,6 +1158,7 @@ function numbers(was, text) {
     else if (a1.value < a0.value) why.push(`The minimum is lower: ${became(a0, a1)}`);
   }
   for (const [m0, m1] of both("most")) {
+    if (counted2.some((o) => o.at < m0.end && m0.at < o.end)) continue;
     if (!m1) why.push(`The limit is gone: “${m0.words}”.`);
     else if (m1.value > m0.value) why.push(`The limit is higher: ${became(m0, m1)}`);
   }
@@ -1270,10 +1301,11 @@ function softer(old, text, stillDuty, now = {}) {
   if (part && !partOf(was)) why.push(`“${part}” is new.`);
   const few = stillDuty ? fewerPeople(old, now) : [];
   if (stillDuty) why.push(...few, ...weakerVerb(old, was, now, text));
-  if (old.time && !time && !rescheduled(was, text)) why.push(`The time is gone: “${old.time}”.`);
+  const ban = old.kind === "not" && !UNDONE.test(longForm(was)) && stillDuty && now.kind === "not";
+  if (old.time && !time && !ban && !rescheduled(was, text)) why.push(`The time is gone: “${old.time}”.`);
   const vague = (now.vague || []).filter((w) => !(old.vague || []).includes(w));
   if (vague.length) why.push(`${/^\S+$/.test(vague.join(" ")) ? "The new word is" : "The new words are"} vague: “${vague.join("”, “")}”.`);
-  why.push(...numbers(longForm(was), longForm(text)), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
+  why.push(...numbers(longForm(was), longForm(text), old.kind === "not"), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
   if (stillDuty && !few.length) for (const x of smaller(old, longForm(was), longForm(text))) {
     const said = x.match(/“(.+?)”/)[1];
     if (!why.some((w) => w.includes(said))) why.push(x);
@@ -1354,6 +1386,7 @@ function compareVersions(before, after) {
     const turned2 = p.after.kind ? turn(p.before, now, p.after) : "";
     if (turned2 === "unsure") p.note = SWITCHED(p.before);
     else if (turned2 === "other") p.note = ELSEWHERE;
+    else if (p.before.kind === "not" && p.after.kind === "not" && !p.why?.length && timing(longForm(full(p.before)), longForm(now))) p.note = timing(longForm(full(p.before)), longForm(now));
     else if (rescheduled(full(p.before), now)) p.note = "The schedule changed. Check if it now happens more or less often.";
     else if (unclearDate(longForm(full(p.before)), longForm(now))) p.note = unclearDate(longForm(full(p.before)), longForm(now));
   }
@@ -1401,12 +1434,12 @@ function lossOf(c) {
   const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
   const more = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
   const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change needs" : "changes need"} your judgement` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
-  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more }, r && { n: r, text: review, more: `The page cannot tell if ${r === 1 ? "it asks" : "they ask"} for less.` }].filter(Boolean);
+  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more }, r && { n: r, text: review, more: r === 1 ? "Please read it, too. It can be a weaker duty." : "Please read them, too. They can include weaker duties." }].filter(Boolean);
   return { n, text, more, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more }] };
 }
 function compareText(c) {
   const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
-  const L = [...h.heads.map((x) => `${x.n} ${x.text}.${x.more && x.text !== h.review ? " " + x.more : ""}`), countsText(c.counts), ""];
+  const L = [...h.heads.map((x) => `${x.n} ${x.text}.${x.more ? " " + x.more : ""}`), countsText(c.counts), ""];
   const list2 = (t, a, f) => {
     if (a.length) {
       L.push(t);
@@ -1621,7 +1654,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.10" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.11" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 

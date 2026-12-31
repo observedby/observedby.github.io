@@ -173,6 +173,7 @@
 <li>Fewer people can see it: “publicly” became “internally” or “for all members” became “for committee members”.</li>
 <li>It happens less often: “every year” became “every two years”. If the page cannot count the new schedule, for example “in March and October”, it asks you to check it.</li>
 <li>The period is shorter: “for ten years” became “for two years”.</li>
+<li>A ban covers less time, or something may happen more often: “must not publish within 30 days” became “within 7 days”, or “no more than once a year” became “once a month”.</li>
 <li>A minimum is lower or gone: “at least two members” became “one or two members”.</li>
 <li>A limit is higher or gone: “no more than £50” became “no more than £500”.</li>
 <li>New words limit the duty: “unless this is difficult”, or “with strangers” in a ban.</li>
@@ -186,6 +187,7 @@
 <li>The new sentence is no longer a duty, for example because “will” became “may”.</li>
 </ul>
 <p>The tool also says so if one version forbids what the other one asks for.</p>
+<p>In a ban, a longer time forbids more. So the tool does not call it weaker if “must not publish within 7 days” became “within 30 days”. If a time can be a deadline or a restriction, it asks you to check.</p>
 <p>A date can have any common form, so “31 December 2026”, “31/12/2026” and “2026-12-31” are the same day. If a text says 03/04/2027, it can mean 3 April or 4 March. In this case, the tool asks you to check the date.</p>
 <p>“Delete the data within 30 days” and “do not keep the data for more than 30 days” ask for the same in different words. The tool shows such a pair together and asks you to compare the two.</p>
 <p>An observer disappeared if a line “Observed by” is gone, or a duty to publish, record or tell.</p>
@@ -277,6 +279,7 @@
 </tr>
 </tbody>
 </table></div><p>Each version read these pairs for the first time. After the first four tests, we corrected the page, so these pairs now only help us to avoid old errors. In the first set, version 0.18.7 gave 48 of the 60 expected results, the present version gives all 60. The last row counts most for your own text, because nothing was corrected after this test. Version 0.18.9 also missed 8 of the 23 changes in this set. It gave 3 false alarms, all of them opposites that were none.</p>
+<p>A reader then found an error that none of the five sets contains: up to version 0.18.10, the page called a longer ban weaker. Version 0.18.11 corrects this. Such pairs are now part of the tests.</p>
 <p>The page still misses most changes of this kind: “every gift” became “every gift above 100 euros”, or “three hours late” became “five hours late”.</p>
 <p>The page hid none of the changes that it missed. Each of them was in the list “Changes that need your judgement”, so please read this list as well. We wrote all five sets ourselves, on 30 December 2026. Sentences from your own rules would test the page better. You can <a href="https://github.com/observedby/observedby.github.io/issues/new?title=The%20comparison%20read%20two%20sentences%20wrongly">send us a pair</a>. The five sets are in the file <code>tests/amendments.mjs</code>.</p>
 <h2 id="what-the-method-cannot-tell">What the method cannot tell</h2>
