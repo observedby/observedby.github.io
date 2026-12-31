@@ -1185,7 +1185,7 @@ function wording(was, text, ban) {
   const why = [], parts = wordDiff(was, text), long = (t) => (t.match(/[\p{L}\p{N}]+/gu) || []).length >= 2;
   for (const [k, p] of parts.entries()) {
     if (ban && p.alone && p.type === "new" && /^[\p{L}-]{4,}$/u.test(p.text) && parts[k + 1]?.type === "same" && !SAME_BAN.test(p.text)) why.push(`A new word limits it: “${p.text}”.`);
-    if (!p.alone || !long(p.text)) continue;
+    if (!p.alone || !long(p.text) || /^[\s,;(]*at (?:the )?(?:very )?(?:most|least|latest|earliest)[\s,;)]*$/i.test(p.text)) continue;
     if (p.type === "new" && (CONDITION.test(p.text) || ban && PLACE.test(p.text))) why.push(`New words limit it: “${phrase(p.text)}”.`);
     if (p.type === "gone" && !CONDITION.test(p.text) && (ban ? /^[,;(]? ?(?:and|or|nor|including)\b/i : HALF).test(p.text)) why.push(`“${phrase(p.text)}” is gone.`);
   }
@@ -1248,7 +1248,12 @@ var SWITCHED = (old) => `The wording changed from ${old.kind === "not" ? "a proh
 var ELSEWHERE = "The new version is about other people or cases. Check if someone could follow both versions.";
 var TRY = /\b(?:try|tries|aims?|hopes?|intends?|plans?|seeks?|strives?|attempts?|endeavou?rs?|encouraged|invited|advised) (?:not )?to\b|\bdo(?:es)? (?:our|their|its|your) best\b|\bconsiders?\b/i;
 var ALL = /\b(?:all|every|each)\b/i;
-var SOME = /\b(?:some|most|many|selected|certain|major|important)\b/i;
+var SOME = /\b(?:some|(?<!\b(?:at|the|very) )most|(?<!\b(?:as|how|so|too) )many|selected|certain|major|important)\b/i;
+var behind = (t, m) => root((t.slice(m.index + m[0].length).toLowerCase().match(/^(?: (?:of|the|its|our|their|these|those))* ([\p{L}-]+)/u) || ["", ""])[1]);
+var stillAll = (was, text) => {
+  const each = (t) => [...t.matchAll(new RegExp(ALL.source, "gi"))].map((m) => behind(t, m)), now = each(text);
+  return each(was).every((w) => now.includes(w));
+};
 var PART = /\b(?:(?:an?|the) )?(?:\w+ )?(?:summary|summaries|parts?|extracts?|excerpts?|outline|overview|selection|sample|half|thirds?|quarters?) of\b/i;
 var partOf = (t) => {
   const m = t.match(PART);
@@ -1295,7 +1300,7 @@ function softer(old, text, stillDuty, now = {}) {
   if (turned === "sure") why.push(OPPOSITE);
   const effort = first(TRY, text);
   if (effort && !first(TRY, was)) why.push(`“${effort}” is new.`);
-  if (first(SOME, text) && !first(SOME, was) && first(ALL, was)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
+  if (first(SOME, text) && !first(SOME, was) && first(ALL, was) && !stillAll(was, text)) why.push(`“${first(ALL, was)}” became “${first(SOME, text)}”.`);
   else if (old.kind !== "not" && !/^(?:every|each)\b/i.test(old.time) && !audience(was, text).length) why.push(...narrower(was, text));
   const part = old.kind !== "not" && partOf(text);
   if (part && !partOf(was)) why.push(`“${part}” is new.`);
@@ -1456,8 +1461,7 @@ function compareText(c) {
   list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${cut(say(d), 220)}`);
   list2("Changes that need your judgement", c.changed, (p) => [...p.note ? [p.note] : [], `before: ${cut(say(p.before), 220)}`, `after:  ${cut(say(p.after), 220)}`]);
   if (c.others.length) {
-    list2(`Other sentences that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others.slice(0, 40), (x) => `${place(x)}  ${cut(x.text, 200)}`);
-    if (c.others.length > 40) L.push(`  … and ${c.others.length - 40} more`, "");
+    list2(`Other sentences that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others, (x) => `${place(x)}  ${cut(x.text, 200)}`);
   }
   L.push("A missing duty may now be in another document. Read the text before you draw a conclusion.");
   return L.join("\n") + "\n";
@@ -1654,7 +1658,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.18.11" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.18.12" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 

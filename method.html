@@ -237,6 +237,7 @@
 </table></div><p>After each test, the missing forms were added. The present version finds 253 of the 271 duties in these twelve texts, with 18 sentences in error. The texts helped to improve the patterns, so expect a worse result on your own text. For this reason, a person confirms every duty and reads the other sentences once. The folder <code>tests/accuracy</code> explains how to repeat the marks.</p>
 <h2 id="how-often-is-the-comparison-right">How often is the comparison right?</h2>
 <p>The numbers above are about finding duties. The comparison of two versions has a test of its own. We write pairs of an old and a new sentence and note first what a careful reader would expect. Then the page compares each pair once.</p>
+<p><strong>In the last of these tests, version 0.18.10 missed 8 of 23 duties that had become weaker or now said the opposite. All eight were in the list “Changes that need your judgement”. In the 17 other pairs, it gave no false alarm.</strong></p>
 <p>There are two kinds of error. The page can miss that a duty has become weaker or now says the opposite. It can also give a false alarm and call a duty weaker although it asks for the same or for more.</p>
 <div class="scroll"><table><thead>
 <tr>
@@ -279,7 +280,7 @@
 </tr>
 </tbody>
 </table></div><p>Each version read these pairs for the first time. After the first four tests, we corrected the page, so these pairs now only help us to avoid old errors. In the first set, version 0.18.7 gave 48 of the 60 expected results, the present version gives all 60. The last row counts most for your own text, because nothing was corrected after this test. Version 0.18.9 also missed 8 of the 23 changes in this set. It gave 3 false alarms, all of them opposites that were none.</p>
-<p>A reader then found an error that none of the five sets contains: up to version 0.18.10, the page called a longer ban weaker. Version 0.18.11 corrects this. Such pairs are now part of the tests.</p>
+<p>A reader then found two errors that none of the five sets contains. Up to version 0.18.10, the page called a longer ban weaker. Up to version 0.18.11, it read “within 7 days at most” as if “all reports” had become “most reports”. Both are corrected, and such pairs are now part of the tests. For the last set, the present version gives the same result as version 0.18.10.</p>
 <p>The page still misses most changes of this kind: “every gift” became “every gift above 100 euros”, or “three hours late” became “five hours late”.</p>
 <p>The page hid none of the changes that it missed. Each of them was in the list “Changes that need your judgement”, so please read this list as well. We wrote all five sets ourselves, on 30 December 2026. Sentences from your own rules would test the page better. You can <a href="https://github.com/observedby/observedby.github.io/issues/new?title=The%20comparison%20read%20two%20sentences%20wrongly">send us a pair</a>. The five sets are in the file <code>tests/amendments.mjs</code>.</p>
 <h2 id="what-the-method-cannot-tell">What the method cannot tell</h2>
