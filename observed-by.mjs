@@ -81,9 +81,9 @@ var HARM = list(`
 
 // src/text.mjs
 var ABBREVIATIONS = /(?:\b(?:e\.g|i\.e|etc|cf|vs|no|nos|art|arts|sec|para|paras|ch|p|pp|mr|mrs|ms|dr|prof|st|ltd|inc|co|dept|approx|u\.s|u\.k|u\.n|c\.f\.r|a\.m|p\.m)|\b[A-Z])\.$/i;
-var TAG = /<\/?(?:a|abbr|address|article|aside|b|big|blockquote|body|br|button|caption|center|cite|code|col|colgroup|dd|del|details|dfn|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|h[1-6]|head|header|hr|html|i|iframe|img|input|ins|kbd|label|legend|li|link|main|mark|meta|nav|noscript|object|ol|option|p|path|picture|pre|q|s|samp|script|section|select|small|source|span|strike|strong|style|sub|summary|sup|svg|table|tbody|td|template|textarea|tfoot|th|thead|title|tr|tt|u|ul|var|video|wbr|o:p)(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)|\s+(?:open|hidden|disabled|checked|controls|nowrap|reversed|defer|async))*\s*\/?>/gi;
+var TAG = /<\/?(?:a|abbr|address|article|aside|b|big|blockquote|body|br|button|caption|center|cite|code|col|colgroup|dd|del|details|dfn|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|h[1-6]|head|header|hr|html|i|iframe|img|input|ins|kbd|label|legend|li|link|main|mark|meta|nav|noscript|object|ol|option|p|path|picture|pre|q|s|samp|script|section|select|small|source|span|strike|strong|style|sub|summary|sup|svg|table|tbody|td|template|textarea|tfoot|th|thead|title|tr|tt|u|ul|var|video|wbr|o:p)(?:\s+[\w:.-]+\s*=\s*(?:"[^"<]{0,2000}"|'[^'<]{0,2000}'|[^\s<>"']{1,500})|\s+(?:open|hidden|disabled|checked|controls|nowrap|reversed|defer|async))*\s*\/?>/gi;
 function clean(text) {
-  return text.replace(/<!--[\s\S]*?-->/g, " ").replace(/!\[([^\]]*)\]\([^)]*\)/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/<((?:https?:\/\/|mailto:)[^>]+)>/g, "$1").replace(TAG, " ").replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/(^|[\s(“"'])[*_](\S(?:.*?\S)?)[*_](?=[\s).,;:!?”"']|$)/g, "$1$2").replace(/[*`]+/g, "").replace(/\s+/g, " ").trim();
+  return text.replace(/<!--[\s\S]*?-->/g, " ").replace(/!\[([^\]]{0,500})\]\([^)]{0,2000}\)/g, " ").replace(/\[([^\]]{1,500})\]\([^)]{0,2000}\)/g, "$1").replace(/<((?:https?:\/\/|mailto:)[^>]+)>/g, "$1").replace(TAG, " ").replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/(^|[\s(“"'])[*_](\S(?:.*?\S)?)[*_](?=[\s).,;:!?”"']|$)/g, "$1$2").replace(/[*`]+/g, "").replace(/\s+/g, " ").trim();
 }
 function sentences(text) {
   const out = [];
@@ -956,7 +956,54 @@ var feet = (t) => t.replace(/(\d)(['’"”])(?![\p{L}\p{N}])/gu, (all, d, q, at
 });
 var UNIT2 = /(\d ?)(?:([mM])(Wh?|VA?|Ah?|g|[lL]|m|Hz|Pa|J|[bB](?:ps|it)?|Bq|Sv|mol|s|N|Gy|T)?|([kKgGtT]i?)([bB](?:ps|it)?))(?![\p{L}\p{N}])/gu;
 var capitals = (t) => t.replace(UNIT2, (all, n, m, rest = "", big, bits = "") => `${n}${m ? (m === "M" ? "^" : "") + m : big}${(rest || bits).replace(/^B(?!q)/, "^B")}`);
-var signs = (t) => capitals(feet(ONE_SIGN.reduce((x, [from, to]) => x.replace(from, to), t.normalize("NFC").replace(SPARE, ""))));
+var NAME2 = "[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]{0,61}[\\p{L}\\p{N}])?";
+var REST = '[^\\s<>"“”«»]';
+var ENDING = "com|org|net|edu|gov|int|mil|info|example|eu|uk|us|ca|au|nz|de|at|ch|fr|be|nl|lu|es|it|pt|ie|dk|se|no|fi|is|pl|cz|sk|hu|gr|ro|bg|hr|si|ee|lv|lt|tr|ua|il|in|jp|kr|cn|hk|tw|sg|my|id|ph|th|vn|br|ar|cl|mx|co|za|ke|ng|gh|eg|io|ai|app|dev|me|tv";
+var small2 = (t) => t.toLowerCase();
+var link = (t) => t.replace(/^[^/?#]*(?:\/\/[^/?#]*)?/, small2);
+var phone = (t) => t.replace(/[^+\d]/g, "");
+var KINDS = [
+  [new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:https?|ftp):\\/\\/|www\\.)${REST}{1,4000}`, "giu"), link],
+  [/(?<![\p{L}\p{N}])tel:\+?[\d().-]{5,}/giu, phone],
+  [new RegExp(`(?<![\\p{L}\\p{N}])(?:mailto:)?[\\p{L}\\p{N}][\\p{L}\\p{N}._%+'’-]{0,63}@${NAME2}(?:\\.${NAME2}){1,8}`, "giu"), (t) => small2(t).replace(/^mailto:/, "")],
+  [new RegExp(`(?<![\\p{L}\\p{N}@./_-])(?:${NAME2}\\.){1,8}(?:${ENDING})(?![\\p{L}\\p{N}-]|\\.[\\p{L}\\p{N}])(?:[/?#]${REST}{0,4000})?`, "gu"), link],
+  [/(?<![\p{L}\p{N}@])[\p{L}\p{N}~][\p{L}\p{N}_.\/~-]{0,200}\.(?:pdf|docx?|odt|rtf|xlsx?|ods|csv|tsv|pptx?|txt|md|html?|json|ya?ml|xml|zip|png|jpe?g)(?![\p{L}\p{N}])/giu, small2],
+  [new RegExp(`(?<![^\\s(“"'‘])~?\\/[\\p{L}\\p{N}_.~-]{0,200}[\\d_./-]${REST}{0,1000}`, "gu"), (t) => t],
+  [new RegExp("(?<![\\p{L}\\p{N}/&#@])[#@]\\p{L}[\\p{L}\\p{N}_.-]{0,100}", "gu"), small2],
+  [/\+\d[\d\s().\/-]{6,24}\d/g, phone]
+];
+var inner = (t) => {
+  const n = (r) => (t.match(r) || []).length, open = n(/[([{]/g);
+  let shut = n(/[)\]}]/g), end2 = t.length;
+  for (; end2; end2--) {
+    const c = t[end2 - 1];
+    if (/[)\]}]/.test(c) && shut > open) shut--;
+    else if (!/[.,;:!?'’‘*]/.test(c)) break;
+  }
+  return t.slice(0, end2);
+};
+function places(t) {
+  const out = [];
+  for (const [pattern, form] of KINDS) for (const m of t.matchAll(pattern)) {
+    const words2 = inner(m[0]), at = m.index, end2 = at + words2.length;
+    if (words2 && !new RegExp("^[\\d.]+\\p{L}+$", "u").test(words2) && !out.some((x) => at < x.end && x.at < end2)) out.push({ at, end: end2, words: words2, key: form(words2) });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+function instead(t, put) {
+  let out = "", at = 0;
+  for (const x of places(t)) {
+    out += t.slice(at, x.at) + put(x);
+    at = x.end;
+  }
+  return out + t.slice(at);
+}
+var LETTERS = "ghijklmnop";
+var oneWord = (key) => ` zz${[...key].map((c) => c.codePointAt(0).toString(16).replace(/\d/g, (d) => LETTERS[d])).join("z")} `;
+var JOINTS = [[/(?<=\d) ?[-–—‑‒−] ?(?=\d)/g, " ⇔ "], [/(?<=\d)\.(?=\d)/g, " ∙ "], [/(?<=\d) ?\/ ?(?=\d)/g, " ∕ "], [/(?<=\d):(?=\d)/g, " ∶ "], [new RegExp("(?<=[\\d)]|\\d\\p{L}) ?\\((?=(?:\\d{1,3}|\\p{L}|[ivx]{1,5})\\))", "giu"), " ¶ "], [new RegExp("(?<=\\d)\\.(?=\\p{L}(?![\\p{L}\\p{N}]))", "gu"), " ∙ "], [new RegExp("(?<=\\d)-(?=\\p{L}(?![\\p{L}\\p{N}-]))", "gu"), " ⇔ "]];
+var joints = (t) => JOINTS.reduce((x, [from, to]) => x.replace(from, to), t);
+var codes = (t) => t.replace(new RegExp("(?<![\\p{L}\\p{N}])(\\p{Lu}{1,4})([-–.\\/_])(?=\\d)", "gu"), (all, a, sign) => `${a} ${{ ".": "∙", "/": "∕", _: "‗" }[sign] || "⇔"} `);
+var signs = (t) => capitals(feet(ONE_SIGN.reduce((x, [from, to]) => x.replace(from, to), codes(instead(t.normalize("NFC").replace(SPARE, ""), (x) => oneWord(x.key))))));
 var POINTS = /[\s.,;:!?¡¿…'’‘‚‛"“”„‟«»‹›()[\]{}*_`|•▪●·\\/–—‐‑-]+/g;
 var bareSigns = (t) => t.toLowerCase().replace(POINTS, " ").replace(new RegExp("(\\d)(?=\\p{L})", "gu"), "$1 ").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " $& ").replace(/\s+/g, " ").trim();
 var QUANTITY = new RegExp(`(?:(?:[<>≤≥≠≈~±+=−–-]|>=|<=|!=|US|[${MONEY}]|\\b(?:USD|EUR|GBP)\\b) ?)*\\d+(?:[.,:/]\\d+)*(?: ?(?:%|‰|[${MONEY}]|°(?: ?[CF]\\b)?|[′″+]|per ?cent\\b|per ?mille?\\b|(?:USD|EUR|GBP|euros?)\\b|(?:[mM](?:Wh?|VA?|Ah?|g|[lL]|m|Hz|Pa|J|Bq|Sv|mol|s|N|Gy|T)?|(?:[kKmMgGtT]i?)?[bB](?:ps|it)?)(?![\\p{L}\\p{N}])))*`, "gu");
@@ -964,7 +1011,26 @@ var quantities = (t) => [...t.matchAll(QUANTITY)].map((m) => ({ words: m[0].trim
 var only = (key, set) => [...key].filter((c) => set.includes(c)).join("");
 var RATHER = "<>≤≥≠≈~±+=−÷×^%‰°" + MONEY;
 var unitOf = (t) => only(signs(t), MONEY + "%‰°′″");
-function signNote(was, text) {
+function placeNote(was, text) {
+  const a = places(was), b = places(text), gone = a.find((x) => !b.some((y) => y.key === x.key)), now = b.find((y) => !a.some((x) => x.key === y.key));
+  return gone && now ? `Check the address: “${gone.words}” became “${now.words}”.` : "";
+}
+var GROUP = new RegExp("\\d+(?:\\p{L}(?!\\p{L}))?(?:(?: ?[-–—‑‒−/] ?|[.:]|[,;] ?| ?\\()(?:\\d+(?:\\p{L}(?!\\p{L}))?|\\p{L}(?![\\p{L}\\p{N}])|[ivx]{1,5}(?=\\)))\\)?)*", "gu");
+function numberNote(was, text) {
+  const read = (t) => [...instead(t, () => " ").matchAll(GROUP)].map((m) => ({ words: m[0].trim(), key: bareSigns(joints(signs(m[0]).toLowerCase())), digits: bareSigns(m[0]) }));
+  const b = read(text), a = read(was).filter((x) => {
+    const k = b.findIndex((y) => y.key === x.key);
+    if (k >= 0) b.splice(k, 1);
+    return k < 0;
+  });
+  for (const x of a) {
+    const y = b.find((z) => z.digits === x.digits);
+    if (y) return `Check the numbers: “${x.words}” became “${y.words}”.`;
+  }
+  return "";
+}
+function signNote(before, after) {
+  const [was, text] = [before, after].map((t) => instead(t, () => " ").replace(/(?<=\d) ?[-–—‑‒] ?(?=\d)/g, ", "));
   const b = quantities(text), a = quantities(was).filter((x2) => {
     const k = b.findIndex((y2) => y2.key === x2.key);
     if (k >= 0) b.splice(k, 1);
@@ -1015,7 +1081,7 @@ function covered(a, b) {
   return n / x.size;
 }
 var bare = (d) => (d.lead ? d.lead.replace(/:$/, "") + " " : "") + d.quote;
-var plain = (t) => bareSigns(oneForm(signs(longForm(clean(t))).toLowerCase()));
+var plain = (t) => bareSigns(joints(oneForm(signs(longForm(clean(t))).toLowerCase())));
 var full = (d) => bare(d) + (d.topics?.length ? " " + d.topics.join(" ") : "");
 var core = (d) => (d.vague || []).reduce((t, w) => t.replace(new RegExp(`\\b${w}\\b`, "ig"), " "), d.time ? full(d).replace(d.time, " ") : full(d));
 var forms = (d) => ({ bare: bare(d), full: full(d), plain: plain(full(d)), core: core(d), topics: Boolean(d.topics?.length) });
@@ -1112,9 +1178,9 @@ var couples = (a, b, was, text) => {
 };
 var became = (a, b) => `“${a.words}” became “${b.words}”.`;
 var change = (a, b) => !b ? 0 : unitOf(a.words) === unitOf(b.words) ? more(a.value, b.value) : NaN;
-var KINDS = ["limit", "often", "notice", "least", "most", "period"];
+var KINDS2 = ["limit", "often", "notice", "least", "most", "period"];
 function unclearTime(was, text) {
-  for (const kind of KINDS) for (const [a, b] of couples(measures(kind, was), measures(kind, text), was, text)) {
+  for (const kind of KINDS2) for (const [a, b] of couples(measures(kind, was), measures(kind, text), was, text)) {
     if (!b || !a.value.kind || !b.value.kind || !Number.isNaN(more(a.value, b.value))) continue;
     return `Check the time: ${became(a, b)} ${[a.value, b.value].some((x) => ["work", "school"].includes(x.kind)) ? "Weekends and holidays make a difference." : /year|annual/i.test(a.words + b.words) ? "A year has 365 or 366 days." : "A month has 28 to 31 days."}`;
   }
@@ -1172,7 +1238,15 @@ var oneForm = (t) => {
     out += t.slice(at, d.at) + d.iso;
     at = d.end;
   }
-  return (out + t.slice(at)).replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(?:one|an?) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)s?\b)/g, "1 ").replace(/\b(\d+) (minute|hour|day|week|fortnight|month|quarter|year)(?:['’]s\b|s\b['’]?)?(?![\p{L}])/gu, (_, n, u) => `${n * ({ week: 7, fortnight: 14, quarter: 3, year: 12 }[u] || 1)} ${{ week: "day", fortnight: "day", quarter: "month", year: "month" }[u] || u}`).replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
+  return (out + t.slice(at)).replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m\b)/g, "$1:$2").replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(?:one|an?) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)s?\b)/g, "1 ").replace(/\b(\d+) (minute|hour|day|week|fortnight|month|quarter|year)(?:['’]s\b|s\b['’]?)?(?![\p{L}])/gu, (_, n, u) => `${n * ({ week: 7, fortnight: 14, quarter: 3, year: 12 }[u] || 1)} ${{ week: "day", fortnight: "day", quarter: "month", year: "month" }[u] || u}`).replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
+};
+var undated = (t) => {
+  let out = "", at = 0;
+  for (const d of datesIn(t)) {
+    out += t.slice(at, d.at) + " ";
+    at = d.end;
+  }
+  return (out + t.slice(at)).replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m\b)/g, "$1:$2");
 };
 function dates(was, text, ban) {
   return couples(datesIn(was), datesIn(text), was, text).flatMap(([a, b]) => laterDate(a, b, ban));
@@ -1449,21 +1523,76 @@ function parts(docs, duties) {
     return out;
   });
 }
-function otherParts(oldDocs, newDocs, from, to) {
-  const now = parts(newDocs, to), there = new Set(now.map((x) => x.plain || x.cells?.join("\n"))), rows = now.filter((x) => x.cells), known = from.map((d) => plain(d.quote));
+function partsOnlyIn(was, now, from) {
+  const there = new Set(now.map((x) => x.plain || x.cells?.join("\n"))), rows = now.filter((x) => x.cells), known = from.map((d) => plain(d.quote));
   const inRow = (cells) => rows.some((r) => {
     let i = 0;
     for (const c of r.cells) if (c === cells[i]) i++;
     return i === cells.length;
   });
   const ofDuty = (x) => known.some((k) => k === x || x.split(" ").length > 3 && (k.includes(x) || x.includes(k)));
-  return parts(oldDocs, from).filter((x) => x.cells ? x.cells.some(Boolean) && !there.has(x.cells.join("\n")) && !inRow(x.cells) : x.plain && !there.has(x.plain) && !ofDuty(x.plain)).map(({ text, line, file }) => ({ text, line, file }));
+  return was.filter((x) => x.cells ? x.cells.some(Boolean) && !there.has(x.cells.join("\n")) && !inRow(x.cells) : x.plain && !there.has(x.plain) && !ofDuty(x.plain)).map(({ text, line, file }) => ({ text, line, file }));
+}
+function otherParts(was, now, from, to) {
+  const others = partsOnlyIn(was, now, from), fresh = partsOnlyIn(now, was, to), pairs = [], used = /* @__PURE__ */ new Set();
+  others.forEach((a, i) => fresh.forEach((b, j) => {
+    const s = likeness(a.text, b.text, CHANGED);
+    if (s >= CHANGED) pairs.push([s, i, j]);
+  }));
+  for (const [, i, j] of pairs.sort((p, q) => q[0] - p[0] || Math.abs(p[1] - p[2]) - Math.abs(q[1] - q[2]) || p[1] - q[1])) if (!others[i].now && !used.has(j)) {
+    others[i].now = fresh[j];
+    used.add(j);
+  }
+  return { others, newParts: fresh.filter((_, j) => !used.has(j)) };
+}
+var LINKS = /(?<!!)\[([^\[\]\n]{1,300})\]\(\s{0,3}<?([^)\s>[]{1,2000})>?(?:\s[^)\n]{0,300})?\)|<a\s[^<>]{0,500}?href\s{0,3}=\s{0,3}["']([^"'\s<>]{1,2000})["'][^<>]{0,500}>([^<]{1,500})<\/a>/gi;
+var WEB = /^(?:[a-z][a-z\d+.-]*:|\/\/|www\.)/i;
+function linksIn(docs, duties, rest) {
+  const own = /* @__PURE__ */ new Map(), loose = [], last = (list2) => list2.sort((p, q) => q.line - p.line)[0];
+  for (const doc of docs) {
+    const here = duties.filter((d) => d.file === doc.name), other = rest.filter((x) => x.file === doc.name);
+    doc.text.split(/\r\n?|\n/).forEach((t, k) => {
+      for (const m of t.matchAll(LINKS)) {
+        const label = clean(m[1] || m[4]), to = m[2] || m[3], line = k + 1;
+        if (!label || to.startsWith("#")) continue;
+        const x = { label, to, key: places(to)[0]?.key || to, line, file: doc.name };
+        const duty = last(here.filter((d) => d.line <= line && full(d).includes(label))), part = last(other.filter((o) => o.line <= line && o.text.includes(label)));
+        if (duty && (!part || duty.line >= part.line)) own.set(duty, [...own.get(duty) || [], x]);
+        else loose.push({ ...x, plain: part?.plain });
+      }
+    });
+  }
+  return { own, loose };
+}
+function linkNote(was = [], now = []) {
+  const rest = [...now], gone = was.filter((x2) => {
+    const k = rest.findIndex((y) => y.key === x2.key);
+    if (k >= 0) rest.splice(k, 1);
+    return k < 0;
+  });
+  for (const x2 of gone) {
+    const y = rest.find((z) => z.label.toLowerCase() === x2.label.toLowerCase());
+    if (y) return `Check the link behind “${x2.label}”: “${x2.to}” became “${y.to}”.`;
+  }
+  const x = gone.find((z) => WEB.test(z.to));
+  return x ? `The link behind “${x.label}” is gone: “${x.to}”.` : "";
+}
+function otherLinks(was, now, there) {
+  const rest = [...now.loose, ...[...now.own.values()].flat()], take = (x, test) => {
+    const k = rest.findIndex((y) => y.label.toLowerCase() === x.label.toLowerCase() && test(y));
+    return k < 0 ? null : rest.splice(k, 1)[0];
+  };
+  const part = (x) => ({ text: `The link behind “${x.label}”: ${x.to}`, line: x.line, file: x.file });
+  return was.loose.filter((x) => !take(x, (y) => y.key === x.key)).flatMap((x) => {
+    const y = take(x, () => true);
+    return y ? [{ ...part(x), now: part(y) }] : WEB.test(x.to) && there.has(x.plain) ? [part(x)] : [];
+  });
 }
 function compareVersions(before, after) {
   const oldDocs = asDocs(before), newDocs = asDocs(after);
   const from = oldDocs.flatMap((d) => findDuties(d.text, { file: d.name }));
   const to = newDocs.flatMap((d) => findDuties(d.text, { file: d.name }));
-  const usedOld = /* @__PURE__ */ new Set(), usedNew = /* @__PURE__ */ new Set(), kept = [], changed = [];
+  const usedOld = /* @__PURE__ */ new Set(), usedNew = /* @__PURE__ */ new Set(), same = [], changed = [];
   const oldForms = from.map(forms), newForms = to.map(forms);
   const waiting = /* @__PURE__ */ new Map();
   newForms.forEach((f, j) => waiting.set(f.plain, [...waiting.get(f.plain) || [], j]));
@@ -1472,7 +1601,7 @@ function compareVersions(before, after) {
     if (j === void 0) return;
     usedOld.add(i);
     usedNew.add(j);
-    kept.push({ before: from[i], after: to[j], likeness: 1 });
+    same.push({ before: from[i], after: to[j], likeness: 1 });
   });
   const pairs = [];
   oldForms.forEach((a, i) => {
@@ -1533,13 +1662,16 @@ function compareVersions(before, after) {
     else if (unclearDate(longForm(full(p.before)), longForm(now))) p.note = unclearDate(longForm(full(p.before)), longForm(now));
     else if (unclearTime(longForm(full(p.before)), longForm(now))) p.note = unclearTime(longForm(full(p.before)), longForm(now));
   }
+  const oldParts = parts(oldDocs, from), newParts = parts(newDocs, to), oldLinks = linksIn(oldDocs, from, oldParts), newLinks = linksIn(newDocs, to, newParts), linked = [oldLinks, newLinks].every((x) => x.own.size + x.loose.length);
+  const links = (p) => linked ? linkNote(oldLinks.own.get(p.before), newLinks.own.get(p.after)) : "", kept = same.filter((p) => !links(p));
+  for (const p of same) if (!kept.includes(p)) changed.push({ ...p, why: [] });
   const turned = [...changed, ...weaker2].filter(turnedOf), silent = [...changed, ...weaker2.filter((p) => p.why.length)].filter((p) => !turned.includes(p) && !p.note && p.before.kind === "report" && p.after.kind && p.after.kind !== "report");
   const loud = (p) => !silent.includes(p) && !turned.includes(p);
   const soft = [...changed.filter((p) => p.why?.length), ...weaker2.filter((p) => p.why.length)].filter(loud);
   const other = changed.filter((p) => !p.why?.length).filter(loud);
   for (const p of [...turned, ...soft, ...other]) {
-    const sign = signNote(longForm(full(p.before)), longForm(p.after.kind ? full(p.after) : p.after.quote));
-    if (sign) p.note = [p.note, sign].filter(Boolean).join(" ");
+    const was = longForm(full(p.before)), now = longForm(p.after.kind ? full(p.after) : p.after.quote), notes = [p.note, signNote(was, now), placeNote(was, now), links(p), numberNote(undated(was), undated(now))].filter(Boolean);
+    if (notes.length) p.note = notes.join(" ");
   }
   for (const x of [turned, soft, other]) x.sort((a, b) => Boolean(b.note) - Boolean(a.note) || from.indexOf(a.before) - from.indexOf(b.before));
   const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
@@ -1547,7 +1679,8 @@ function compareVersions(before, after) {
   const newLines = newDocs.flatMap((d) => observerLines(d.text).map((l) => ({ ...l, file: d.name })));
   const linesGone = oldLines.filter((l) => !newLines.some((n) => likeness(l.text, n.text) >= CHANGED));
   const observersGone = [...gone.filter((d) => d.kind === "report" || /observed by|become known|visible|inspect/i.test(d.quote)), ...silent.map((p) => ({ ...p.before, now: { quote: p.after.quote, file: p.after.file, line: p.after.line } }))].sort((a, b) => from.findIndex((d) => d.id === a.id) - from.findIndex((d) => d.id === b.id));
-  const others = otherParts(oldDocs, newDocs, from, to);
+  const rest = otherParts(oldParts, newParts, from, to);
+  if (linked) rest.others.push(...otherLinks(oldLinks, newLinks, new Set(newParts.map((x) => x.plain))));
   const roles = /* @__PURE__ */ new Map();
   for (const d of from) {
     const k = sideKey(d.who);
@@ -1570,22 +1703,25 @@ function compareVersions(before, after) {
       stillMentioned.push({ heading: h, sentence: where.slice(a, b < 0 ? void 0 : b + 1).trim() });
     }
   }
-  return { counts: { before: from.length, after: to.length, kept: kept.length, turned: turned.length, softer: soft.length + silent.length, changed: other.length, gone: gone.length, added: added.length }, gone, observersGone, linesGone, turned, softer: soft, changed: other, added, kept, rolesGone, stillMentioned, others };
+  return { counts: { before: from.length, after: to.length, kept: kept.length, turned: turned.length, softer: soft.length + silent.length, changed: other.length, gone: gone.length, added: added.length }, gone, observersGone, linesGone, turned, softer: soft, changed: other, added, kept, rolesGone, stillMentioned, ...rest };
 }
 var cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 var say = (d) => (d.lead ? d.lead.replace(/:$/, "") + " … " : "") + d.quote + (d.topics?.length ? ": " + d.topics.join("; ") : "");
 var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} before, ${c.after} after. ${c.kept} stayed the same, ${c.changed} changed,${c.turned ? ` ${c.turned} now ${c.turned === 1 ? "says" : "say"} the opposite,` : ""} ${c.softer} became softer, ${c.gone} disappeared, ${c.added} ${c.added === 1 ? "is" : "are"} new.`;
-var SAME = "“The same” means the same words, numbers and signs. Only capitals, punctuation and the form of a date, a time or a sum can differ.";
+var SAME = "“The same” means the same words, numbers, signs and addresses. Only capitals, punctuation between words and the form of a date, a time or a sum can differ.";
 function lossOf(c) {
   const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
   const more2 = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
   const r = c.counts.changed, t = c.counts.turned, first2 = !n && !t, review = r ? `${first2 ? "" : "other "}${r === 1 ? "change needs" : "changes need"} your judgement` : "", text = `${n === 1 ? "duty is" : "duties are"} weaker or gone`;
-  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more: more2 }, r && { n: r, text: review, more: r === 1 ? "Please read it, too. It can be a weaker duty." : "Please read them, too. They can include weaker duties." }].filter(Boolean);
-  return { n, text, more: more2, r, review, t, heads: heads.length ? heads : [{ n: 0, text, more: more2 }] };
+  const heads = [t && { n: t, text: `${t === 1 ? "duty now says" : "duties now say"} the opposite`, more: "" }, n && { n, text, more: more2 }, r && { n: r, text: review, more: r === 1 ? `Please read it${first2 ? "" : ", too"}. It can be a weaker duty.` : `Please read them${first2 ? "" : ", too"}. They can include weaker duties.` }].filter(Boolean);
+  const o2 = c.others.length + c.newParts.length, one = o2 === 1;
+  if (!heads.length && !c.counts.before) heads.push({ n: "", text: c.counts.after ? "No duties in English found in the first text" : "No duties in English found", more: c.counts.after || o2 ? "Please read all changes yourself." : "Both texts have the same sentences." });
+  else if (!heads.length && o2) heads.push({ n: o2, text: one ? "other part of the text is new, changed or gone" : "other parts of the text are new, changed or gone", more: one ? "The page does not read it as a duty. Please read it, because it can be an exception." : "The page does not read them as duties. Please read them, because one can be an exception." });
+  return { n, text, more: more2, r, review, t, parts: o2, heads: heads.length ? heads : [{ n: 0, text, more: more2 }] };
 }
 function compareText(c) {
   const h = lossOf(c), other = c.observersGone.length ? "Other duties" : "Duties";
-  const L = [...h.heads.map((x) => `${x.n} ${x.text}.${x.more ? " " + x.more : ""}`), countsText(c.counts), SAME, ""];
+  const L = [...h.heads.map((x) => `${x.n === "" ? "" : `${x.n} `}${x.text}.${x.more ? " " + x.more : ""}`), ...c.counts.before + c.counts.after ? [countsText(c.counts), SAME] : [], ""];
   const list2 = (t, a, f) => {
     if (a.length) {
       L.push(t);
@@ -1603,7 +1739,7 @@ function compareText(c) {
   list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${say(d)}`);
   list2("Changes that need your judgement", c.changed, (p) => [...pair(p), ...p.note ? [`          ${p.note}`] : []]);
   list2("New duties", c.added, (d) => `${place(d)}  ${say(d)}`);
-  list2(`Other parts of the text that disappeared or changed: ${c.others.length}. The search does not read them as duties. It can be wrong.`, c.others, (x) => `${place(x)}  ${cut(x.text, 600)}`);
+  list2(`Other parts of the text that are new, changed or gone: ${h.parts}. The search does not read them as duties. It can be wrong.`, [...c.others, ...c.newParts.map((x) => ({ now: x }))], (x) => [x.text && `${place(x)}  ${x.now ? "before" : "gone"}: ${cut(x.text, 600)}`, x.now && `${place(x.now)}  ${x.text ? "after:  " : "new: "}${cut(x.now.text, 600)}`].filter(Boolean));
   L.push("A missing duty may now be in another document. Read the text before you draw a conclusion.");
   return L.join("\n") + "\n";
 }
@@ -1799,7 +1935,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.19.2" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.20.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
@@ -1948,6 +2084,7 @@ async function check(o, write) {
       for (const x of c.observersGone) add(x.file && docs.some((d) => d.name === x.file) ? x.file : at, 1, `A duty that lets others notice disappeared: “${cut2(say2(x), 160)}”${x.now ? ` Now: “${cut2(x.now.quote, 100)}”` : ""}${x.similar ? ` Perhaps covered by: “${cut2(x.similar.quote, 100)}”` : ""}`);
       for (const x of c.turned) add(x.after.file && docs.some((d) => d.name === x.after.file) ? x.after.file : at, x.after.line || 1, `A duty now says the opposite. Before: “${cut2(say2(x.before), 140)}”`);
       for (const x of c.softer) add(x.after.file && docs.some((d) => d.name === x.after.file) ? x.after.file : at, x.after.line || 1, `A duty became softer. ${x.why.join(" ")} Before: “${cut2(say2(x.before), 140)}”`, "notice");
+      for (const x of c.changed.filter((p) => p.note)) add(x.after.file && docs.some((d) => d.name === x.after.file) ? x.after.file : at, x.after.line || 1, `A duty changed. ${x.note} Before: “${cut2(say2(x.before), 140)}”`, "notice");
       for (const r of c.rolesGone) add(at, 1, `${r.label} had ${r.duties} ${r.duties === 1 ? "duty" : "duties"} and is no longer mentioned.`);
       for (const m of c.stillMentioned) add(at, 1, `The section “${m.heading}” is gone. The text still mentions it: “${cut2(m.sentence, 140)}”`);
     } else warn(`No earlier version found at ${o.base}. The comparison was skipped.`);
