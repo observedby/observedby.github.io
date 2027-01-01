@@ -1305,12 +1305,13 @@ var DATES = [
   [new RegExp(`\\b(the end of )?${MO}\\.?,? (\\d{4})\\b`, "i"), (m) => [[YEAR(m[3]), monthOf(m[2]), m[1] ? new Date(Date.UTC(YEAR(m[3]), monthOf(m[2]), 0)).getUTCDate() : 31]], (m) => !m[1]],
   [/(?<=\b(?:by|before|until|till|from|in|of) )(the end of )?((?:19|20)\d\d)\b/i, (m) => [[YEAR(m[2]), 12, 31]], (m) => !m[1]]
 ];
+var lastDay = (y, m) => new Date(Date.UTC(y || 2028, m, 0)).getUTCDate();
 function datesIn(t) {
   const out = [];
   for (const [r, read, vague] of DATES) for (const m of t.matchAll(new RegExp(r.source, "gi"))) {
     if (out.some((x) => m.index < x.end && x.at < m.index + m[0].length)) continue;
     const days = read(m).filter(REAL), before = t.slice(0, m.index).toLowerCase(), until = /\b(?:until|till|through|up to)(?: and including)?(?: the end of)? $/.test(before);
-    if (days.length) out.push({ at: m.index, end: m.index + m[0].length, year: days[0][0], days: days.map(([y, mo, d]) => y * 372 + (mo - 1) * 31 + d), iso: days.length === 1 && !vague?.(m) ? days[0].join(" ") : "", until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), words: m[0] });
+    if (days.length) out.push({ at: m.index, end: m.index + m[0].length, year: days[0][0], days: days.map(([y, mo, d]) => y * 372 + (mo - 1) * 31 + d), iso: days.length === 1 && !vague?.(m) ? days[0].join(" ") : "", until, from: /\b(?:from|after|since|as of|starting(?: on)?) $/.test(before), missing: !vague && days.every(([y, mo, d]) => d > lastDay(y, mo)), words: m[0] });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -1326,7 +1327,7 @@ function dates(was, text, ban) {
   return couples(datesIn(was), datesIn(text), was, text).flatMap(([a, b]) => laterDate(a, b, ban));
 }
 function laterDate(a, b, ban) {
-  if (!b || !a.year !== !b.year) return [];
+  if (!b || !a.year !== !b.year || a.missing || b.missing) return [];
   const apart = daysApart(a, b), later = apart[0];
   if (!apart.every((x) => x > 0) && !apart.every((x) => x < 0)) return [];
   const wantsLate = a.until || ban && !a.from;
@@ -1335,6 +1336,8 @@ function laterDate(a, b, ban) {
 var daysApart = (a, b) => a.days.flatMap((x) => b.days.map((y) => y - x));
 function unclearDate(was, text) {
   for (const [a, b] of couples(datesIn(was), datesIn(text), was, text)) {
+    const none = b && a.words !== b.words && [b, a].find((d) => d.missing);
+    if (none) return `Check the date: there is no “${none.words}”.`;
     if (!b || !a.year !== !b.year || a.words === b.words) continue;
     const apart = daysApart(a, b);
     if (apart.length > 1 && apart.includes(0)) return "Check the date format. The deadline may be the same.";
