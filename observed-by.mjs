@@ -94,7 +94,7 @@ function sentences(text) {
     const end2 = m.index + m[0].length;
     const before = text.slice(start, m.index + 1);
     const next = text.slice(end2).trimStart();
-    if (m[0][0] === "." && ABBREVIATIONS.test(before)) continue;
+    if (m[0][0] === "." && ABBREVIATIONS.test(before) && !/\d ?h\.$/.test(before)) continue;
     if (next && /^[a-z]/.test(next)) continue;
     if (/^\d/.test(next) && /\b(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.$/i.test(before)) continue;
     const s = text.slice(start, end2).trim();
@@ -304,10 +304,10 @@ var DOING = `(?:${any(WORK.map((v) => v.replace(/e$/, "")))})\\w?ing`;
 var STARTS_WITH_VERB = new RegExp(`^(?:please |always |never |not |do not |don[’']t |\\w+ly )*(?:${ORDER2})\\b(?! (?:is|are|was|were|of|will|must|shall|may|can|has|have)\\b)`, "i");
 var POWERS = /\b(?:may|can|might|prerogatives?|powers?|rights?|benefits?|not require|entitled to)\b[^.]*:$/i;
 var NUMBER = "(?:\\d+(?:[.,]\\d+)?|one and a half|two and a half|half an?|three quarters of an?|a quarter of an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|fifteen|twenty|thirty|forty-five|sixty|ninety)";
-var UNIT = "(?:working |business |calendar )?(?:minute|hour|day|week|month|year)s?";
+var UNIT = "(?:working |business |calendar )?(?:(?:minute|hour|day|week|month|year|min|hr)s?|h)";
 var DATE = "(?:\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|\\d{1,2}:\\d\\d|noon|midnight|the end of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.](?:\\d{4}|\\d{2})|(?:\\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|may|june|july|august|september|october|november|december|(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)(?= \\d|\\. \\d))(?: \\d{1,2}(?:st|nd|rd|th)?(?=,? \\d{4}))?(?:,? \\d{4})?|christmas|easter)";
 var RHYTHM = "daily|nightly|weekly|bi-?weekly|fortnightly|semi-?monthly|monthly|bi-?monthly|quarterly|half-yearly|semi-?annually|bi-?annually|annually";
-var TIME = new RegExp(`\\b(?:within (?:\\S+ ){0,2}?${NUMBER} ${UNIT}|within an? (?:hour|day|week|fortnight|month|year)|(?:by|before) ${DATE}|after ${NUMBER} ${UNIT}|every ${NUMBER} ${UNIT}|(?:once|twice|${NUMBER} times) (?:an?|per|each|every) (?:day|week|fortnight|month|quarter|year)|(?:each|every) (?:other )?(?:working |business |school )?(?:day|weekday|weekend|night|morning|evening|week|fortnight|month|quarter|year|term|edition|meeting|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|on the (?:first|last|\\d+(?:st|nd|rd|th)) (?:working |calendar )?day|at least (?:once|twice|${NUMBER} times)|no later than|(?:at least )?${NUMBER} ${UNIT}[’'] (?:advance )?(?:written )?notice|${NUMBER} ${UNIT} (?:after|before)|on the (?:first|last|\\d+(?:st|nd|rd|th)) of (?:the|each|every) (?:month|quarter|year)|(?:on )?the (?:same|next) (?:day|evening|morning|week)|straight away|right away|at once|immediately|${RHYTHM})\\b`, "i");
+var TIME = new RegExp(`\\b(?:within (?:\\S+ ){0,2}?${NUMBER} ${UNIT}|within an? (?:hour|day|week|fortnight|month|year)|(?:by|before) ${DATE}|after ${NUMBER} ${UNIT}|every ${NUMBER} ${UNIT}|(?:once|twice|${NUMBER} times) (?:an?|per|each|every) (?:hour|day|week|fortnight|month|quarter|year)|(?:each|every) (?:other )?(?:working |business |school )?(?:minute|hour|day|weekday|weekend|night|morning|evening|week|fortnight|month|quarter|year|term|edition|meeting|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|on the (?:first|last|\\d+(?:st|nd|rd|th)) (?:working |calendar )?day|at least (?:once|twice|${NUMBER} times)|no later than|(?:at least )?${NUMBER} ${UNIT}[’'] (?:advance )?(?:written )?notice|${NUMBER} ${UNIT} (?:after|before)|on the (?:first|last|\\d+(?:st|nd|rd|th)) of (?:the|each|every) (?:month|quarter|year)|(?:on )?the (?:same|next) (?:day|evening|morning|week)|straight away|right away|at once|immediately|${RHYTHM})\\b`, "i");
 var pieces = (...list2) => new RegExp(list2.join("|"), "i");
 var BARE = /^(?:please )?(?:(?:do|does) not|never|always|do|dos|do[’']s|don[’']?ts?):$/i;
 var exact = (...list2) => new RegExp(list2.join("|"));
@@ -1181,14 +1181,14 @@ var MONTH_NAMES = `${MONTHS.join("|")}|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov
 var COUNT = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, sixty: 60, ninety: 90 };
 var PARTS = { "half an": 0.5, "half a": 0.5, "a quarter of an": 0.25, "three quarters of an": 0.75, "one and a half": 1.5, "two and a half": 2.5, "three and a half": 3.5 };
 var N = `(\\d+(?:[.,]\\d+)*|${[...Object.keys(PARTS), ...Object.keys(COUNT)].join("|")})(?: \\(\\d+\\))?`;
-var DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, weekday: 1, morning: 1, evening: 1, night: 1, monday: 7, tuesday: 7, wednesday: 7, thursday: 7, friday: 7, saturday: 7, sunday: 7, weekend: 7, week: 7, fortnight: 14, month: 1, quarter: 3, year: 12 };
-var U = `((?:working |business |calendar |school |clear |full )?(?:${Object.keys(DAYS).join("|")})(?:s? and (?:a half|a quarter|three quarters|(?:\\d+|five|ten|fifteen|twenty|thirty) minutes?)(?![-\\w]))?)s?`;
+var DAYS = { minute: 1 / 1440, min: 1 / 1440, hour: 1 / 24, hr: 1 / 24, h: 1 / 24, day: 1, weekday: 1, morning: 1, evening: 1, night: 1, monday: 7, tuesday: 7, wednesday: 7, thursday: 7, friday: 7, saturday: 7, sunday: 7, weekend: 7, week: 7, fortnight: 14, month: 1, quarter: 3, year: 12 };
+var U = `((?:working |business |calendar |school |clear |full )?(?:${Object.keys(DAYS).join("|")})(?:s? and (?:a half|a quarter|three quarters|(?:\\d+|five|ten|fifteen|twenty|thirty) min(?:ute)?s?)(?![-\\w]))?)s?`;
 var num = (w) => PARTS[w.toLowerCase()] ?? COUNT[w.toLowerCase()] ?? Number(w.replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
 var KIND = (unit) => /\b(?:month|quarter|year)/i.test(unit) ? "month" : /^school/i.test(unit) ? "school" : /^(?:working|business)|weekday/i.test(unit) ? "work" : "day";
 var REST2 = { "a half": 0.5, "a quarter": 0.25, "three quarters": 0.75 };
 var span = (n, unit) => {
-  const [, own, rest] = unit.match(/^(.*?)(?:s? and (a half|a quarter|three quarters|\S+ minutes?))?$/i), u = own.toLowerCase().split(" ").pop(), kind = KIND(own), clock = /hour|minute/.test(u);
-  const more2 = !rest ? 0 : REST2[rest.toLowerCase()] ?? (u === "hour" ? num(rest.split(" ")[0]) / 60 : 0);
+  const [, own, rest] = unit.match(/^(.*?)(?:s? and (a half|a quarter|three quarters|\S+ min(?:ute)?s?))?$/i), u = own.toLowerCase().split(" ").pop(), kind = KIND(own), clock = /^(?:hour|hr|h|minute|min)$/.test(u);
+  const more2 = !rest ? 0 : REST2[rest.toLowerCase()] ?? (/^h/.test(u) ? num(rest.split(" ")[0]) / 60 : 0);
   return { kind, n: (num(n) + more2) * DAYS[u] * (kind === "work" && clock ? 3 : 1), clock };
 };
 var times = (x, by) => ({ ...x, n: x.n * by });
@@ -1216,7 +1216,7 @@ var CASH = `(?:(?:US)?[${MONEY}] ?|(?:EUR|GBP|USD|CHF) )?`;
 var PART_OF = " ?(?:%|‰|per ?cent|per ?mille)";
 var HELD = "\\b(?:must|shall|should|will|always) (?:be )?(?:keep|stay|remain|store|hold|maintain|kept|stored|held)\\b[^.;]{0,60}";
 var READ = {
-  limit: [[re(`(?:within|no later than|not later than) (?:the (?:next|first) )?${N} ${U}`), (m) => span(m[1], m[2])], [/\bin (?:the next )?(\d+|two|three|four|five|six|seven|ten) ((?:working )?(?:minute|hour|day|week|month)s?)\b/i, (m) => span(m[1], m[2].replace(/s$/, ""))], [/\b(?:immediately|at once|straight away|right away)\b/i, () => span("0", "day")], [/\bthe same (?:day|evening)\b/i, () => span("1", "day")], [/\bthe next (?:day|morning)\b/i, () => span("2", "day")]],
+  limit: [[re(`(?:within|no later than|not later than) (?:the (?:next|first) )?${N} ${U}`), (m) => span(m[1], m[2])], [/\bin (?:the next )?(\d+|two|three|four|five|six|seven|ten) ((?:working )?(?:(?:minute|min|hour|hr|day|week|month)s?|h))\b/i, (m) => span(m[1], m[2].replace(/s$/, ""))], [/\b(?:immediately|at once|straight away|right away)\b/i, () => span("0", "day")], [/\bthe same (?:day|evening)\b/i, () => span("1", "day")], [/\bthe next (?:day|morning)\b/i, () => span("2", "day")]],
   often: [[re(`(once|twice|${N} times) (?:a|an|per|each|every|in a) ${U}`), (m) => times(span("1", m[3]), 1 / ({ once: 1, twice: 2 }[m[1].toLowerCase()] || num(m[2])))], [re(`(?:every|each) (other |second )?(?:${N} )?${U}`), (m) => times(span(m[2] || "1", m[3]), m[1] ? 2 : 1)], [re(`(${Object.keys(EVERY).join("|")})`), (m) => {
     const [n, kind] = EVERY[m[1].toLowerCase()];
     return { kind, n };
@@ -1319,7 +1319,7 @@ var oneForm = (t) => {
     out += t.slice(at, d.at) + d.iso;
     at = d.end;
   }
-  return (out + t.slice(at)).replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m\b)/g, "$1:$2").replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(PARTS).join("|")}) (?=(?:hour|day|week|month|year)s?\\b)`, "g"), (_, w) => `${PARTS[w]} `).replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(every|each|per) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)\b)/g, "$1 1 ").replace(/\b(?:one|an?) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)s?\b)/g, "1 ").replace(/\b(\d+) (hour|day|week|month|year)s? and (a half|a quarter|three quarters)\b(?![-\w])/g, (_, n, u, x) => `${Number(n) + REST2[x]} ${u}s`).replace(/(?<![\d.,])(\d+(?:\.\d+)?) (minute|hour|day|week|fortnight|month|quarter|year)(?:['’]s\b|s\b['’]?)?(?![\p{L}])/gu, (_, n, u) => `${Math.round(n * ({ hour: 60, week: 7, fortnight: 14, quarter: 3, year: 12 }[u] || 1) * 1e6) / 1e6} ${{ hour: "minute", week: "day", fortnight: "day", quarter: "month", year: "month" }[u] || u}`).replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
+  return (out + t.slice(at)).replace(/(\d) ?(min|hr)s?\b(?:\.(?= \S))?/g, (_, n, u) => `${n} ${u === "min" ? "minutes" : "hours"}`).replace(/(\d) ?h\b(?:\.(?= \S))?/g, "$1 hours").replace(/(\d),(\d{1,2})(?= (?:minute|hour|day|week|month|year))/g, "$1.$2").replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m\b)/g, "$1:$2").replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(PARTS).join("|")}) (?=(?:hour|day|week|month|year)s?\\b)`, "g"), (_, w) => `${PARTS[w]} `).replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(every|each|per) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)\b)/g, "$1 1 ").replace(/\b(?:one|an?) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)s?\b)/g, "1 ").replace(/\b(\d+) (hour|day|week|month|year)s? and (a half|a quarter|three quarters)\b(?![-\w])/g, (_, n, u, x) => `${Number(n) + REST2[x]} ${u}s`).replace(/(?<![\d.,])(\d+(?:\.\d+)?) (minute|hour|day|week|fortnight|month|quarter|year)(?:['’]s\b|s\b['’]?)?(?![\p{L}])/gu, (_, n, u) => `${Math.round(n * ({ hour: 60, week: 7, fortnight: 14, quarter: 3, year: 12 }[u] || 1) * 1e6) / 1e6} ${{ hour: "minute", week: "day", fortnight: "day", quarter: "month", year: "month" }[u] || u}`).replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
 };
 var undated = (t) => {
   let out = "", at = 0;
@@ -2074,7 +2074,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.22.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.22.1" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
