@@ -303,7 +303,7 @@ var WE_DO = any(ORDER.filter((v) => !WE_NOT.includes(v)));
 var DOING = `(?:${any(WORK.map((v) => v.replace(/e$/, "")))})\\w?ing`;
 var STARTS_WITH_VERB = new RegExp(`^(?:please |always |never |not |do not |don[’']t |\\w+ly )*(?:${ORDER2})\\b(?! (?:is|are|was|were|of|will|must|shall|may|can|has|have)\\b)`, "i");
 var POWERS = /\b(?:may|can|might|prerogatives?|powers?|rights?|benefits?|not require|entitled to)\b[^.]*:$/i;
-var NUMBER = "(?:\\d+|one|two|three|four|five|six|seven|ten|fourteen|thirty)";
+var NUMBER = "(?:\\d+(?:[.,]\\d+)?|one and a half|two and a half|half an?|three quarters of an?|a quarter of an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|fifteen|twenty|thirty|forty-five|sixty|ninety)";
 var UNIT = "(?:working |business |calendar )?(?:minute|hour|day|week|month|year)s?";
 var DATE = "(?:\\d{1,2}(?::\\d\\d)? ?(?:am|pm)|\\d{1,2}:\\d\\d|noon|midnight|the end of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.](?:\\d{4}|\\d{2})|(?:\\d{1,2}(?:st|nd|rd|th)? )?(?:january|february|march|april|may|june|july|august|september|october|november|december|(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)(?= \\d|\\. \\d))(?: \\d{1,2}(?:st|nd|rd|th)?(?=,? \\d{4}))?(?:,? \\d{4})?|christmas|easter)";
 var RHYTHM = "daily|nightly|weekly|bi-?weekly|fortnightly|semi-?monthly|monthly|bi-?monthly|quarterly|half-yearly|semi-?annually|bi-?annually|annually";
@@ -469,6 +469,7 @@ var NOT_A_DUTY = [
   // “This includes …” explains the sentence before it.
   /^(?:this|these|it|examples?) includes?\b(?!.*\b(?:must|shall)\b)/i
 ];
+var CLOCK = /\b(?:\d+(?:[.,:]\d+)*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|few|several|many|more|fewer|extra|additional|couple of)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?(?: \(\d+\))?[ -](?:more |extra |additional |consecutive |full |whole |clear )?minutes?\b/gi;
 var REPORTS = /\b(?:made public|goes? (?:up )?(?:on|to)|post|posts|posted|publish|publishes|published|publishing|publicly|report|reports|reported|record|records|recorded|notify|notifies|notified|inform|informs|informed|tell|tells|told|disclose|discloses|disclosing|disclosed|share|shares|shared with|announce|announces|announced|announcement|display|displays|displayed|visible|notice of|written notice|itemi[sz]ing|statement|register|logged|minutes|advise|advises)\b/i;
 var VAGUE2 = new RegExp(`\\b(?:${any([...VAGUE].sort((a, b) => b.length - a.length))})\\b`, "gi");
 var PASSIVE = /\b(?:must|shall|should|will|may|to|is|are)(?: not)?(?: \w+ly)? be(?: \w+ly)? ((?!open\b)\w+(?:ed|en|wn|pt|ld|nt|id|ne|ck|ade|et|ut|ought|own)|run|built|lost|read|cut|put|set|met)\b/i;
@@ -681,7 +682,7 @@ function kindOf(quote, hit, lead) {
   const near = lead ? "" : hit.m[0] + quote.slice(quote.indexOf(hit.m[0]) + hit.m[0].length).split(/[\s,.;:]+/).slice(0, 2).join(" ");
   if (hit.rule.id === "must-not" || /\b(?:not|never)(?: to)?:?$/i.test(lead || "") || /^(?:please )?(?:not|no|never|do not|don[’']t)\b/i.test(quote) || /\bnowhere else\b/i.test(quote)) return "not";
   if (hit.rule.id === "order" ? /\b(?:never|do not|don[’']t) \w+$/i.test(hit.m[0]) : /\b(?:not|never|cannot|(?:wo|ca|do|must)n?[’']t)\b/i.test(near)) return "not";
-  return REPORTS.test(quote.replace(/\b(?:constitutional |the )?record(?: keepers?)?\b(?= |[.,;:]|$)/gi, (x) => /^record$/i.test(x) ? x : "")) ? "report" : "do";
+  return REPORTS.test(quote.replace(CLOCK, "").replace(/\b(?:constitutional |the )?record(?: keepers?)?\b(?= |[.,;:]|$)/gi, (x) => /^record$/i.test(x) ? x : "")) ? "report" : "do";
 }
 var MANY = `(?:${small("all some most many several both other our your their its these those only two three four five six seven eight nine ten".split(" "))}|\\d+)`;
 var ONE = `(?:${small("the an a each every any no one".split(" "))})`;
@@ -1152,11 +1153,14 @@ function stepsOf(a, b) {
   }
   return steps;
 }
-function wordDiff(a, b) {
-  const steps = stepsOf(a, b);
+var joined = (steps) => {
   steps.forEach((s, k) => {
     if (s.type === "same" && SMALL.test(s.now.t) && steps[k - 1] && steps[k + 1] && ![steps[k - 1].type, steps[k + 1].type].includes("same") && steps[k - 1].type !== steps[k + 1].type) s.type = "both";
   });
+  return steps;
+};
+function wordDiff(a, b) {
+  const steps = joined(stepsOf(a, b));
   const parts2 = [], join = (list2) => list2.map((w, k) => (k && w.gap ? " " : "") + w.t).join("");
   for (let k = 0; k < steps.length; ) {
     let e = k;
@@ -1175,14 +1179,17 @@ function wordDiff(a, b) {
 var MONTHS = "january february march april may june july august september october november december".split(" ");
 var MONTH_NAMES = `${MONTHS.join("|")}|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec`;
 var COUNT = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, fifteen: 15, twenty: 20, thirty: 30, sixty: 60, ninety: 90 };
-var N = `(\\d+(?:[.,]\\d+)*|${Object.keys(COUNT).join("|")})(?: \\(\\d+\\))?`;
+var PARTS = { "half an": 0.5, "half a": 0.5, "a quarter of an": 0.25, "three quarters of an": 0.75, "one and a half": 1.5, "two and a half": 2.5, "three and a half": 3.5 };
+var N = `(\\d+(?:[.,]\\d+)*|${[...Object.keys(PARTS), ...Object.keys(COUNT)].join("|")})(?: \\(\\d+\\))?`;
 var DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, weekday: 1, morning: 1, evening: 1, night: 1, monday: 7, tuesday: 7, wednesday: 7, thursday: 7, friday: 7, saturday: 7, sunday: 7, weekend: 7, week: 7, fortnight: 14, month: 1, quarter: 3, year: 12 };
-var U = `((?:working |business |calendar |school |clear |full )?(?:${Object.keys(DAYS).join("|")}))s?`;
-var num = (w) => COUNT[w.toLowerCase()] ?? Number(w.replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
+var U = `((?:working |business |calendar |school |clear |full )?(?:${Object.keys(DAYS).join("|")})(?:s? and (?:a half|a quarter|three quarters|(?:\\d+|five|ten|fifteen|twenty|thirty) minutes?)(?![-\\w]))?)s?`;
+var num = (w) => PARTS[w.toLowerCase()] ?? COUNT[w.toLowerCase()] ?? Number(w.replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
 var KIND = (unit) => /\b(?:month|quarter|year)/i.test(unit) ? "month" : /^school/i.test(unit) ? "school" : /^(?:working|business)|weekday/i.test(unit) ? "work" : "day";
+var REST2 = { "a half": 0.5, "a quarter": 0.25, "three quarters": 0.75 };
 var span = (n, unit) => {
-  const u = unit.toLowerCase().split(" ").pop(), kind = KIND(unit);
-  return { kind, n: num(n) * DAYS[u] * (kind === "work" && /hour|minute/.test(u) ? 3 : 1) };
+  const [, own, rest] = unit.match(/^(.*?)(?:s? and (a half|a quarter|three quarters|\S+ minutes?))?$/i), u = own.toLowerCase().split(" ").pop(), kind = KIND(own), clock = /hour|minute/.test(u);
+  const more2 = !rest ? 0 : REST2[rest.toLowerCase()] ?? (u === "hour" ? num(rest.split(" ")[0]) / 60 : 0);
+  return { kind, n: (num(n) + more2) * DAYS[u] * (kind === "work" && clock ? 3 : 1), clock };
 };
 var times = (x, by) => ({ ...x, n: x.n * by });
 var LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -1198,6 +1205,8 @@ function more(a, b) {
   if (typeof a === "number" && typeof b === "number") return Math.sign(b - a);
   if (typeof a === "number" || typeof b === "number") return NaN;
   if (a.kind === b.kind) return Math.abs(b.n - a.n) < 1e-6 * Math.max(a.n, b.n) ? 0 : Math.sign(b.n - a.n);
+  const [x, y] = a.kind === "work" ? [a, b] : [b, a];
+  if (x.kind === "work" && !x.clock && x.n === 1 && y.kind === "day" && y.clock && y.n * 24 >= 8 && y.n <= 4) return NaN;
   const [lo, hi] = inDays(a), [from, to] = inDays(b);
   return from > hi ? 1 : to < lo ? -1 : NaN;
 }
@@ -1234,10 +1243,29 @@ var change = (a, b) => !b ? 0 : unitOf(a.words) === unitOf(b.words) ? more(a.val
 var KINDS2 = ["limit", "often", "notice", "least", "most", "period"];
 function unclearTime(was, text) {
   for (const kind of KINDS2) for (const [a, b] of couples(measures(kind, was), measures(kind, text), was, text)) {
-    if (!b || !a.value.kind || !b.value.kind || !Number.isNaN(more(a.value, b.value))) continue;
+    if (!b || !a.value.kind || !b.value.kind) continue;
+    const way = more(a.value, b.value);
+    if (way === 0 && !a.value.clock !== !b.value.clock) return `Check the time: ${became(a, b)} A day can also end at midnight.`;
+    if (!Number.isNaN(way)) continue;
     return `Check the time: ${became(a, b)} ${[a.value, b.value].some((x) => ["work", "school"].includes(x.kind)) ? "Weekends and holidays make a difference." : /year|annual/i.test(a.words + b.words) ? "A year has 365 or 366 days." : "A month has 28 to 31 days."}`;
   }
   return "";
+}
+function swapped(was, text) {
+  for (const [x, y] of [["least", "limit"], ["period", "limit"], ["limit", "least"], ["limit", "period"]]) for (const a of measures(x, was)) {
+    if (!a.value.kind || measures(x, text).length) continue;
+    const b = measures(y, text).find((z) => z.value.kind);
+    if (!b || measures(y, was).length) continue;
+    return `${became(a, b)} ${x === "limit" ? "The first one is a deadline, the second one a minimum" : "The first one is a minimum, the second one a deadline"}.`;
+  }
+  return "";
+}
+function firmer(was, text, ban) {
+  const out = [], SAYS = { limit: ["The time limit is shorter", -1], often: ["It happens more often", -1], notice: ["The notice is longer", 1], least: ["The minimum is higher", 1], most: ["The limit is lower", -1], period: ["The period is longer", 1] };
+  if (!ban) {
+    for (const [kind, [says, way]] of Object.entries(SAYS)) for (const [a, b] of couples(measures(kind, was), measures(kind, text), was, text)) if (b && change(a, b) === way && !(kind === "often" && CEILING.test(was.slice(0, a.at))) && !out.some((x) => x.includes(a.words))) out.push(`${says}: ${became(a, b)}`);
+  }
+  return out.join(" ");
 }
 var LIMITING = /(?:\b(?:within|by|before|after|every|each|per|until|till|under|over|below|above|than|to|most|least|exceed(?:ing)?|maximum of|rules?|articles?|sections?|paragraphs?|clauses?|chapters?|annex|appendix|schedule|steps?|stages?|phases?|levels?|grades?|class|types?|versions?|rooms?|forms?|pages?|numbers?|no|aged?|at|from|between|in|on|or|and|next|first|last|once|less|a|an|the|half|the next|the first)|[-–/:.,#£€$¥₹₩₽₺₪฿\d]) *$/i;
 var AMOUNT = new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")}|\\d+(?:[.,]\\d+)*) (?!(?:am|pm|o[’']clock|per ?cent|percent|euros?|dollars?|pounds?|pence|cents?|francs?|eur|usd|gbp|chf|or|and|${MONTH_NAMES})\\b)([\\p{L}-]+)`, "giu");
@@ -1291,7 +1319,7 @@ var oneForm = (t) => {
     out += t.slice(at, d.at) + d.iso;
     at = d.end;
   }
-  return (out + t.slice(at)).replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m\b)/g, "$1:$2").replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(?:one|an?) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)s?\b)/g, "1 ").replace(/\b(\d+) (minute|hour|day|week|fortnight|month|quarter|year)(?:['’]s\b|s\b['’]?)?(?![\p{L}])/gu, (_, n, u) => `${n * ({ week: 7, fortnight: 14, quarter: 3, year: 12 }[u] || 1)} ${{ week: "day", fortnight: "day", quarter: "month", year: "month" }[u] || u}`).replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
+  return (out + t.slice(at)).replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m\b)/g, "$1:$2").replace(/\b(\d{1,2})(?::(\d\d))? ?([ap])\.?m\b\.?/g, (_, h, m, x) => `${Number(h) % 12 + (x === "p" ? 12 : 0)}:${m || "00"}`).replace(/(\d),(?=\d{3}\b)/g, "$1").replace(new RegExp(`\\b(${Object.keys(PARTS).join("|")}) (?=(?:hour|day|week|month|year)s?\\b)`, "g"), (_, w) => `${PARTS[w]} `).replace(new RegExp(`\\b(${Object.keys(COUNT).filter((w) => !/^(?:an?|one)$/.test(w)).join("|")})\\b`, "g"), (w) => COUNT[w]).replace(/\b(every|each|per) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)\b)/g, "$1 1 ").replace(/\b(?:one|an?) (?=(?:minute|hour|day|week|fortnight|month|quarter|year)s?\b)/g, "1 ").replace(/\b(\d+) (hour|day|week|month|year)s? and (a half|a quarter|three quarters)\b(?![-\w])/g, (_, n, u, x) => `${Number(n) + REST2[x]} ${u}s`).replace(/(?<![\d.,])(\d+(?:\.\d+)?) (minute|hour|day|week|fortnight|month|quarter|year)(?:['’]s\b|s\b['’]?)?(?![\p{L}])/gu, (_, n, u) => `${Math.round(n * ({ hour: 60, week: 7, fortnight: 14, quarter: 3, year: 12 }[u] || 1) * 1e6) / 1e6} ${{ hour: "minute", week: "day", fortnight: "day", quarter: "month", year: "month" }[u] || u}`).replace(/^((?:at|in|on|after|before|during|if|when|within|every|each) [^,.;:]+), (.+?)([.!]?)$/, "$2 $1$3");
 };
 var undated = (t) => {
   let out = "", at = 0;
@@ -1379,7 +1407,7 @@ function numbers(was, text, ban) {
   for (const [n0, n1] of both("notice")) if (change(n0, n1) < 0) why.push(`The notice is shorter: ${became(n0, n1)}`);
   const cases = was.match(CASES)?.groups.w || "";
   if (!often && !notice) for (const [a0, a1] of both("least")) {
-    if (cases && cases.includes(a0.words)) continue;
+    if (cases && cases.includes(a0.words) || !a1 && swapped(was, text)) continue;
     if (!a1) why.push(`The minimum is gone: “${a0.words}”.`);
     else if (change(a0, a1) < 0) why.push(`The minimum is lower: ${became(a0, a1)}`);
   }
@@ -1466,6 +1494,16 @@ var alike = (old, now) => {
   if (a.verb === b.verb) return a.what.length + b.what.length === 0 || a.what.some((x) => b.what.includes(x));
   return same && a.what.some((x) => b.what.includes(x)) && (weaker(a.verb, b.verb) || TRY.test(full(now)) && !TRY.test(full(old)));
 };
+var STILL = /\b(?:website|web ?page|online|in public|(?:to|for) the public|aloud|out loud|notice ?board|on (?:the|a|its|our) wall|newsletter|e-?mails?|letters?|log ?books?|in the log|in writing|available|shows?|hangs?|sends?|presents?|explains?|circulates?|distributes?|hands? out|writes? (?:\w+ ){0,3}?(?:to|down)|puts? up|reads? (?:\S+ ){0,3}?(?:out|aloud))\b/i;
+var stillTold = (was, text) => STILL.test(text) && !(seenBy(text)?.value === 1 && seenBy(was)?.value !== 1);
+var retold = (old, now) => old.kind === "report" && now.kind !== "not" && sideKey(old.who) === sideKey(now.who) && (now.kind === "report" || stillTold(full(old), full(now))) && telling(full(now)).includes(action(old, full(old)).what[0]);
+var KIN = ["wash clean rins scrub wip", "repair fix mend", "check inspect examin review verify control", "answer reply respond", "begin start commenc launch", "end finish stop ceas clos conclud", "buy purchas acquir", "giv provid supply offer deliver hand", "keep retain stor sav hold", "delet eras remov destroy", "choos select pick elect appoint", "ask request", "mak creat produc prepar draft writ", "build construct", "help assist support", "get obtain receiv", "collect gather", "complet fill finish", "leav vacat", "pay settl", "throw discard dispos", "maintain keep", "explain describ justify", "watch observ monitor supervis", "follow obey respect observ comply", "decid determin", "discuss debat", "bring carry tak transport", "protect guard secur", "train teach educat", "change alter amend modify"].map((x) => x.split(" "));
+var reworded = (old, now) => {
+  if (old.kind === "not" !== (now.kind === "not") || sideKey(old.who) !== sideKey(now.who)) return false;
+  const a = action(old, full(old)), b = action(now, full(now));
+  return a.what.length > 0 && a.what.length === b.what.length && a.what.every((x) => b.what.includes(x)) && KIN.some((k) => k.includes(a.verb) && k.includes(b.verb));
+};
+var RETOLD = "The new sentence uses other words for telling others. Check who can still notice it.";
 var longerIn = (old, was, text) => {
   const [a, b] = old.kind === "not" ? [measures("most", was)[0], measures("limit", text)[0]] : [measures("limit", was)[0], measures("most", text)[0]];
   return a && change(a, b) > 0 ? [`The time is longer: ${became(a, b)}`] : [];
@@ -1533,7 +1571,7 @@ function softer(old, text, stillDuty, now = {}) {
   const few = stillDuty ? fewerPeople(old, now) : [];
   if (stillDuty) why.push(...few, ...weakerVerb(old, was, now, text));
   const ban = old.kind === "not" && !UNDONE.test(longForm(was)) && stillDuty && now.kind === "not";
-  if (old.time && !time && !ban && !rescheduled(was, text)) why.push(`The time is gone: “${old.time}”.`);
+  if (old.time && !time && !ban && !rescheduled(was, text) && !swapped(longForm(was), longForm(text))) why.push(`The time is gone: “${old.time}”.`);
   const vague = (now.vague || []).filter((w) => !(old.vague || []).includes(w));
   if (vague.length) why.push(`${/^\S+$/.test(vague.join(" ")) ? "The new word is" : "The new words are"} vague: “${vague.join("”, “")}”.`);
   why.push(...numbers(longForm(was), longForm(text), old.kind === "not"), ...dates(longForm(was), longForm(text), old.kind === "not"), ...audience(was, text));
@@ -1703,7 +1741,7 @@ ${f.marks}`, (f) => f.plain]) {
     changed.push({ before: from[i], after: to[j], likeness: Math.round(s * 100) / 100 });
   }
   from.forEach((d, i) => {
-    const j = usedOld.has(i) ? -1 : to.findIndex((n, k) => !usedNew.has(k) && (mirrored(d, n) || alike(d, n)));
+    const j = usedOld.has(i) ? -1 : to.findIndex((n, k) => !usedNew.has(k) && (mirrored(d, n) || alike(d, n) || retold(d, n) || reworded(d, n)));
     if (j < 0) return;
     usedOld.add(i);
     usedNew.add(j);
@@ -1745,6 +1783,8 @@ ${f.marks}`, (f) => f.plain]) {
     else if (rescheduled(full(p.before), now)) p.note = "The schedule changed. Check if it now happens more or less often.";
     else if (unclearDate(longForm(full(p.before)), longForm(now))) p.note = unclearDate(longForm(full(p.before)), longForm(now));
     else if (unclearTime(longForm(full(p.before)), longForm(now))) p.note = unclearTime(longForm(full(p.before)), longForm(now));
+    else if (swapped(longForm(full(p.before)), longForm(now))) p.note = swapped(longForm(full(p.before)), longForm(now));
+    else if (!p.why?.length && p.after.kind && p.after.kind !== "report" && retold(p.before, p.after)) p.note = RETOLD;
   }
   const oldParts = parts(oldDocs, from), newParts = parts(newDocs, to), oldLinks = linksIn(oldDocs, from, oldParts), newLinks = linksIn(newDocs, to, newParts), linked = [oldLinks, newLinks].every((x) => x.own.size + x.loose.length);
   const links = (p) => linked ? linkNote(oldLinks.own.get(p.before), newLinks.own.get(p.after)) : "", still = new Set(newDocs.flatMap((d) => blocks(d.text).filter((b) => b.type === "heading").map((b) => sectionKey(b.text))));
@@ -1762,6 +1802,10 @@ ${f.marks}`, (f) => f.plain]) {
   for (const p of [...turned, ...soft, ...other]) {
     const was = longForm(full(p.before)), now = longForm(p.after.kind ? full(p.after) : p.after.quote), notes = [p.note, signNote(was, now), placeNote(was, now), links(p), numberNote(undated(was), undated(now))].filter(Boolean);
     if (notes.length) p.note = notes.join(" ");
+  }
+  for (const p of other) if (!p.note && p.after.kind) {
+    const x = firmer(longForm(full(p.before)), longForm(full(p.after)), p.before.kind === "not");
+    if (x) p.fact = x;
   }
   for (const x of [turned, soft, other]) x.sort((a, b) => Boolean(b.note) - Boolean(a.note) || from.indexOf(a.before) - from.indexOf(b.before));
   const newText = newDocs.map((d) => blocks(d.text).map((b) => b.text).join("\n")).join("\n");
@@ -1799,6 +1843,8 @@ var cut = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
 var say = (d) => (d.lead ? d.lead.replace(/:$/, "") + " … " : "") + d.quote + (d.topics?.length ? ": " + d.topics.join("; ") : "");
 var countsText = (c) => `${c.before} ${c.before === 1 ? "duty" : "duties"} before, ${c.after} after. ${c.kept} stayed the same,${c.marks ? ` ${c.marks} ${c.marks === 1 ? "has" : "have"} other punctuation,` : ""} ${c.changed} changed,${c.turned ? ` ${c.turned} now ${c.turned === 1 ? "says" : "say"} the opposite,` : ""} ${c.softer} became softer, ${c.gone} disappeared, ${c.added} ${c.added === 1 ? "is" : "are"} new.`;
 var SAME = "“The same” means the same words, numbers, signs, addresses and punctuation. Only capitals, the form of a quotation mark or a dash and the form of a date, a time or a sum can differ.";
+var NOTICED = "Others may no longer notice";
+var JUDGE = "The words changed. The page cannot tell if the new ones ask for less.";
 function lossOf(c) {
   const n = c.counts.softer + c.counts.gone, o = c.observersGone.length, l = c.linesGone.length;
   const more2 = [o && (o < n ? `${o} of them let others notice.` : n === 1 ? "It let others notice." : "All of them let others notice."), l && (l === 1 ? "One line “Observed by” is gone." : `${l} lines “Observed by” are gone.`)].filter(Boolean).join(" ");
@@ -1824,12 +1870,12 @@ function compareText(c, made = "") {
   const place = (d) => `${d.file ? d.file + ", " : ""}line ${d.line}`;
   const pair = (p) => [`${place(p.before)}  before: ${say(p.before)}`, `${place(p.after)}  after:  ${say(p.after)}`];
   list2("Duties that now say the opposite", c.turned, (p) => [...pair(p), ...p.note ? [`          ${p.note}`] : []]);
-  list2("Observers that disappeared", [...c.linesGone.map((l) => ({ l })), ...c.observersGone.map((d) => ({ d }))], ({ l, d }) => l ? `${place(l)}  Observed by: ${l.text}` : [`${place(d)}  ${say(d)}`, ...d.now ? [`          Now, ${place(d.now)}: ${d.now.quote}`] : [], ...d.similar ? [`          Perhaps covered by ${place(d.similar)}: ${d.similar.quote}`] : []]);
+  list2(NOTICED, [...c.linesGone.map((l) => ({ l })), ...c.observersGone.map((d) => ({ d }))], ({ l, d }) => l ? `${place(l)}  Observed by: ${l.text}` : [`${place(d)}  ${say(d)}`, ...d.now ? [`          Now, ${place(d.now)}: ${d.now.quote}`] : [], ...d.similar ? [`          Perhaps covered by ${place(d.similar)}: ${d.similar.quote}`] : []]);
   list2(`${other} that became softer`, c.softer, (p) => [...pair(p), `          ${[...p.why, ...p.note ? [p.note] : []].join(" ")}`]);
   list2("Roles that are no longer mentioned", c.rolesGone, (r) => `${r.label} (${r.duties} ${r.duties === 1 ? "duty" : "duties"} before)`);
   list2("Sections that are gone, although the new text still mentions them", c.stillMentioned, (m) => `${m.heading}: “${m.sentence}”`);
   list2(`${other} that disappeared`, c.gone.filter((d) => !c.observersGone.some((x) => x.id === d.id)), (d) => `${place(d)}  ${say(d)}`);
-  list2("Changes that need your judgement", c.changed, (p) => [...pair(p), ...p.note ? [`          ${p.note}`] : []]);
+  list2("Changes that need your judgement", c.changed, (p) => [...pair(p), `          ${p.note || p.fact || JUDGE}`]);
   list2(`Sentences with the same words, but other punctuation: ${c.marks.length}`, c.marks, (p) => [...pair(p), `          ${p.note}`]);
   list2("New duties", c.added, (d) => `${place(d)}  ${say(d)}`);
   list2(`Other parts of the text that are new, changed or gone: ${h.parts}. The search does not read them as duties. It can be wrong.`, [...c.others, ...c.newParts.map((x) => ({ now: x }))], (x) => [x.text && `${place(x)}  ${x.now ? "before" : "gone"}: ${cut(x.text, 600)}`, x.now && `${place(x.now)}  ${x.text ? "after:  " : "new: "}${cut(x.now.text, 600)}`].filter(Boolean));
@@ -2028,7 +2074,7 @@ function reportText(review) {
 }
 
 // cli/observed-by.mjs
-var VERSION = true ? "0.21.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+var VERSION = true ? "0.22.0" : JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 var HELP = `Observed By ${VERSION}
 Lists the duties in a set of rules and asks who would notice if one were broken.
 
