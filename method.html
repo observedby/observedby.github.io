@@ -166,8 +166,10 @@
 <h2 id="two-versions-of-one-text">Two versions of one text</h2>
 <p>The tool looks for the pairs of sentences that are most alike. It then lists the observers that disappeared, the duties that became softer, the duties that disappeared and the new duties. Two duties are opposites only if one version forbids an action and the other one asks for the same action, for the same people and in the same cases. If a prohibition became a requirement with another verb, both sentences may still say the same, so the page asks you to check them. It also asks you if the new version is about other people or cases: “must admit visitors with a pass” and “must not admit visitors without a pass” go together. If a sentence has several deadlines, each one is compared with the one that has the same words in front of it.</p>
 <p>The large numbers count the duties that now say the opposite, those that are weaker or gone and the changes that need your judgement. If no duty changed, the large number counts the other parts of the text that did. If the tool finds no duty in English, the first line says so and has no number.</p>
-<p>A duty stayed the same only if its words, numbers, signs and addresses are the same. Capitals, punctuation between words and the form of a date, a time or a sum do not count. So “€500” and “500 EUR” are the same, and so are “12 months” and “one year”. Every other sign counts. If “&gt; 50%” became “&lt; 50%” or “$100” became “£100”, the tool shows both and asks you to check them. It does not say which sum is larger.</p>
-<p>Between two numbers and in an address, punctuation counts. “Sections 10–12” are three sections and “sections 10, 12” are two. “Article 4a” is not “Article 4(a)”. In an email address, a link, a phone number or the name of a file, one other sign can lead to another place. The tool shows such a pair and asks you to check it.</p>
+<p>A duty stayed the same only if its words, numbers, signs, addresses and punctuation are the same. Capitals, the form of a quotation mark or a dash and the form of a date, a time or a sum do not count. So “€500” and “500 EUR” are the same, and so are “12 months” and “one year”. Every other sign counts. If “&gt; 50%” became “&lt; 50%” or “$100” became “£100”, the tool shows both and asks you to check them. It does not say which sum is larger.</p>
+<p>“Sections 10–12” are three sections and “sections 10, 12” are two. “Clauses 2(a)–(d)” are four clauses and “clauses 2(a), (d)” are two. “Article 4a” is not “Article 4(a)”. In an email address, a link, a phone number or the name of a file, one other sign can lead to another place. The tool shows such a pair and asks you to check it.</p>
+<p>Brackets show which words belong together. If “(glass or steel) and wood” became “glass or (steel and wood)”, the tool asks you to check it. All other sentences with the same words, but other punctuation, have a list of their own, because a comma can change the meaning. “Members who have a key” are some of the members. “Members, who have a key,” are all of them.</p>
+<p>An order such as “keep the accounts” does not say who must do it. If it moved from the section “Treasurer” to the section “Secretary”, the tool asks you to check it.</p>
 <p>In Markdown and HTML, the tool also compares the address behind the words of a link. In a Word file or a copied web page, it sees only the words.</p>
 <p>A duty became softer for one of these reasons:</p>
 <ul>
@@ -195,7 +197,8 @@
 <p>A date can have any common form, so “31 December 2026”, “31/12/2026” and “2026-12-31” are the same day. If a text says 03/04/2027, it can mean 3 April or 4 March. In this case, the tool asks you to check the date.</p>
 <p>“Delete the data within 30 days” and “do not keep the data for more than 30 days” ask for the same in different words. The tool shows such a pair together and asks you to compare the two.</p>
 <p>An observer disappeared if a line “Observed by” is gone, or a duty to publish, record or tell.</p>
-<p>The search misses some duties. So the end of the list shows every other part of the text that is new, changed or gone: sentences, headings, quotations, links and rows of a table. A new sentence such as “The board can grant exceptions” is no duty, but it can weaken the duties before it. The tool compares words, so it can be wrong. Read the text before you draw a conclusion.</p>
+<p>The search misses some duties. So the end of the list shows every other part of the text that is new, changed or gone: sentences, headings, quotations, links and rows of a table. A new sentence such as “The board can grant exceptions” is no duty, but it can weaken the duties before it. The very last list has every line that is not exactly the same in both texts. There, the tool does not judge, and every other capital, sign and space counts.</p>
+<p>The tool compares words, so it can be wrong. Read the text before you draw a conclusion.</p>
 <h2 id="how-many-duties-does-the-search-find">How many duties does the search find?</h2>
 <p>The fairest test uses a text that the patterns have never seen. The duties get their marks first and then the search runs. The marks are judgements. Other people may mark the same texts differently, so the figures can change.</p>
 <div class="scroll"><table><thead>
@@ -290,9 +293,10 @@
 <li>Up to version 0.18.11, it read “within 7 days at most” as if “all reports” had become “most reports”.</li>
 <li>Up to version 0.18.12, it said that a duty had stayed the same although a sign had changed. For this version, “&gt; 50%” and “&lt; 50%” were the same, and so were “$100” and “£100”.</li>
 <li>Up to version 0.19.2, it did the same with “sections 10–12” and “sections 10, 12”, and with addresses that differ only in a full stop, a hyphen or a slash. It also did not show new sentences that are no duties.</li>
+<li>Up to version 0.20.0, it ignored all punctuation between words. So “clauses 2(a)–(d)” and “clauses 2(a), (d)” were the same for this version, and so were “(glass or steel) and wood” and “glass or (steel and wood)”.</li>
 </ul>
-<p>The last two errors were the worst, because the page did not show the change at all. All four are corrected, and such pairs are now part of the tests. For the last set of the table, the present version gives the same result as version 0.18.10.</p>
-<p>Two more sets test the last two errors. The sixth set is about signs, money, units and time. The seventh set is about sections, addresses, links and new sentences. Each set has 40 pairs. In 26 of them, the meaning changed. In the other 14, only the form changed.</p>
+<p>The last three errors were the worst, because the page did not show the change at all. All five are corrected, and such pairs are now part of the tests. Since version 0.21.0, the last list shows every line that differs. So you can see a change even if the page reads it wrongly. For the last set of the table, the present version gives the same result as version 0.18.10.</p>
+<p>Three more sets test the last three errors. The sixth set is about signs, money, units and time. The seventh set is about sections, addresses, links and new sentences. The eighth set is about punctuation. Each set has 40 pairs. In 26 of them, the meaning changed or could change. In the other 14, only the form changed.</p>
 <div class="scroll"><table><thead>
 <tr>
 <th>Set</th>
@@ -326,10 +330,22 @@
 <td class="n">0 of 26</td>
 <td class="n">0 of 14</td>
 </tr>
+<tr>
+<td>Eighth</td>
+<td class="n">0.20.0</td>
+<td class="n">26 of 26</td>
+<td class="n">1 of 14</td>
+</tr>
+<tr>
+<td>Eighth</td>
+<td class="n">0.21.0</td>
+<td class="n">0 of 26</td>
+<td class="n">1 of 14</td>
+</tr>
 </tbody>
-</table></div><p>We wrote both sets before we corrected the page, but we knew about the errors. So expect a worse result on your own text.</p>
+</table></div><p>We wrote each set before we corrected the page, but we knew about the errors. So expect a worse result on your own text. The false alarm in the eighth set is a sentence that was broken into two lines.</p>
 <p>The page still misses most changes of this kind: “every gift” became “every gift above 100 euros”, or “three hours late” became “five hours late”.</p>
-<p>In the first five sets, the page hid none of the changes that it missed. Each of them was in the list “Changes that need your judgement”, so please read this list as well. We wrote all seven sets ourselves, on 30 December 2026 and 1 January 2027. Sentences from your own rules would test the page better. You can <a href="https://github.com/observedby/observedby.github.io/issues/new?title=The%20comparison%20read%20two%20sentences%20wrongly">send us a pair</a>. The seven sets are in the file <code>tests/amendments.mjs</code>.</p>
+<p>In the first five sets, the page hid none of the changes that it missed. Each of them was in the list “Changes that need your judgement”, so please read this list as well. We wrote all eight sets ourselves, from 30 December 2026 to 2 January 2027. Sentences from your own rules would test the page better. You can <a href="https://github.com/observedby/observedby.github.io/issues/new?title=The%20comparison%20read%20two%20sentences%20wrongly">send us a pair</a>. The eight sets are in the file <code>tests/amendments.mjs</code>.</p>
 <h2 id="what-the-method-cannot-tell">What the method cannot tell</h2>
 <ul>
 <li>It does not say whether a rule is legal, fair or obeyed.</li>
